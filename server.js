@@ -1026,6 +1026,23 @@ const routes = {
     db.downloads = { data, ts: Date.now(), src: 'site' }; save('downloads');
     send(res, 200, Object.assign({ site: SITE_URL }, dlOut(db.downloads)));
   },
+  // v5.62.1 : compare ce que le serveur publie avec ce que le site Wix affiche reellement (versions.json du site). Le serveur ne peut PAS modifier le site : si les deux different, la page de telechargement lit encore l'ancien fichier.
+  'GET /v1/admin/downloads/check': async (req, res) => {
+    admin(req);
+    const d = await dlData(), out = { site: SITE_URL, reachable: false, inSync: false, diffs: [] };
+    let sj = null;
+    try { sj = dlSanitize(JSON.parse(await siteGet('/versions.json?t=' + Date.now()))); out.reachable = true; } catch (e) { out.error = e.message || 'Site injoignable'; }
+    if (sj) {
+      const sa = sj.apps[0] || { platforms: {} }, la = d.data.apps[0] || { platforms: {} };
+      const cur = p => { const v = p && ((p.versions || []).find(x => x.version === p.latest) || (p.versions || [])[(p.versions || []).length - 1]); return { latest: p && p.latest || null, url: v && v.url || null }; };
+      for (const k of new Set(Object.keys(la.platforms).concat(Object.keys(sa.platforms)))) {
+        const a = cur(la.platforms[k]), b = cur(sa.platforms[k]);
+        if (a.latest !== b.latest || a.url !== b.url) out.diffs.push({ platform: k, server: a, site: b });
+      }
+      out.inSync = !out.diffs.length;
+    }
+    send(res, 200, out);
+  },
   // v5.62 : donnees publiques lues par le site (CORS ouvert, aucune information privee)
   'GET /public/versions.json': async (req, res) => { send(res, 200, (await dlData()).data, PUB_HEADERS); },
   'GET /public/coffre.json': async (req, res) => {
