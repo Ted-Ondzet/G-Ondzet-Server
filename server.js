@@ -360,11 +360,45 @@ function parseDriveForm(html) {   // page « impossible d'analyser ce fichier »
   }
   return q.has('id') ? f[1] + '?' + q.toString() : null;
 }
-function parseMediafire(html) {   // bouton « Download » : lien en clair, ou brouille en base64 (data-scrambled-url)
-  const sc = /data-scrambled-url="([A-Za-z0-9+\/=]+)"/.exec(html);
-  if (sc) { try { const u = Buffer.from(sc[1], 'base64').toString('utf8'); if (/^https:\/\//.test(u)) return u; } catch (e) { } }
-  const m = /href="(https?:\/\/download[0-9]*\.mediafire\.com\/[^"]+)"/i.exec(html);
-  return m ? htmlDec(m[1]).replace(/^http:/, 'https:') : null;
+function parseMediafire(html) {   // v5.80 : bouton « Download » (lien en clair, brouille en base64, ou cache dans le JavaScript de la page)
+  html = String(html || '');
+  const sc = /data-scrambled-url=["']([A-Za-z0-9+\/=]+)["']/.exec(html);
+  if (sc) { try { const u = Buffer.from(sc[1], 'base64').toString('utf8'); if (/^https:\/\/download[0-9]*\.mediafire\.com\//i.test(u)) return u; } catch (e) { } }
+  const t = html.replace(/\\\//g, '/');
+  const m = /https?:\/\/download[0-9]*\.mediafire\.com\/[^"'\s<>\\]+/i.exec(t);
+  return m ? htmlDec(m[0]).replace(/^http:/, 'https:') : null;
+}
+function mfKey(u) {   // cle du fichier MediaFire : /file/<cle>/..., /file_premium/<cle>, /view/<cle>, /?<cle>
+  const m = /\/(?:file|file_premium|view|download)\/([a-z0-9]{8,})/i.exec(u.pathname);
+  if (m) return m[1];
+  const q = /^\??([a-z0-9]{8,})$/i.exec(u.search || '');
+  return q ? q[1] : null;
+}
+const UA_PC = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36';
+async function resolveMediafire(src, log) {
+  const u = new URL(src), key = mfKey(u);
+  // 1) API publique de MediaFire (pas de page web, pas de publicite)
+  if (key) {
+    try {
+      const r = await fetch('https://www.mediafire.com/api/1.5/file/get_links.php?quick_key=' + key + '&link_type=direct_download&response_format=json', { headers: { 'User-Agent': UA_PC }, signal: AbortSignal.timeout(12000) });
+      const j = await r.json().catch(() => null), l = j && j.response && j.response.links && j.response.links[0];
+      const d = l && (l.direct_download || l.normal_download);
+      log.push({ step: 'api', status: r.status, result: j && j.response ? j.response.result : null, message: j && j.response ? j.response.message || '' : '' });
+      if (d && /^https:\/\/download[0-9]*\.mediafire\.com\//i.test(d)) return d;
+    } catch (e) { log.push({ step: 'api', error: String(e.message || e) }); }
+  }
+  // 2) lecture de la page (mobile puis PC), en suivant les redirections
+  const pages = [src]; if (key) pages.push('https://www.mediafire.com/file/' + key);
+  for (const pg of pages) for (const ua of [UA_PC, UA_WEB]) {
+    try {
+      const r = await fetch(pg, { redirect: 'follow', headers: { 'User-Agent': ua, 'Accept': 'text/html,application/xhtml+xml', 'Accept-Language': 'en-US,en;q=0.9', 'Referer': 'https://www.mediafire.com/' }, signal: AbortSignal.timeout(15000) });
+      if (/^https:\/\/download[0-9]*\.mediafire\.com\//i.test(r.url)) return r.url;   // MediaFire a deja redirige vers le fichier
+      const html = await r.text(), d = parseMediafire(html);
+      log.push({ step: 'page', ua: ua === UA_PC ? 'pc' : 'mobile', status: r.status, size: html.length, title: ((/<title>([^<]*)/i.exec(html) || [])[1] || '').trim().slice(0, 80) });
+      if (d) return d;
+    } catch (e) { log.push({ step: 'page', error: String(e.message || e) }); }
+  }
+  return null;
 }
 const DIRECT_CACHE = new Map();
 async function resolveDirect(src) {
@@ -385,11 +419,9 @@ async function resolveDirect(src) {
     } catch (e) { /* Google injoignable : on garde l'adresse confirm=t */ }
     clearTimeout(tm);
   } else if (/(^|\.)mediafire\.com$/.test(host) && !/^download[0-9]*\./.test(host)) {
-    let html;
-    try { const r = await fetch(src, { headers: { 'User-Agent': UA_WEB, 'Accept-Language': 'en' }, signal: AbortSignal.timeout(15000) }); html = await r.text(); }
-    catch (e) { throw new HttpErr(502, 'MediaFire injoignable'); }
-    out = parseMediafire(html);
-    if (!out) throw new HttpErr(502, 'Lien direct MediaFire introuvable (fichier supprimé, lien de dossier ou page modifiée)');
+    const log = [];
+    out = await resolveMediafire(src, log);
+    if (!out) { const e = new HttpErr(502, 'Lien direct MediaFire introuvable (fichier supprimé, lien de dossier, ou MediaFire bloque le serveur)'); e.log = log; throw e; }
   } else if (/(^|\.)dropbox\.com$/.test(host)) {
     u.searchParams.set('dl', '1'); out = u.toString();
   }
@@ -1114,7 +1146,11 @@ const routes = {
     if (!v || !v.url) throw new HttpErr(404, 'Aucun lien publié pour cette version');
     let direct = v.url, ok = true;
     try { direct = await resolveDirect(v.url); }
-    catch (e) { if (q.get('strict') === '1' || q.get('json') === '1') throw e; ok = false; }
+    catch (e) {
+      if (q.get('debug') === '1') return send(res, 200, { ok: false, platform: pf, version: v.version, source: v.url, error: e.message, steps: e.log || [] }, { 'Access-Control-Allow-Origin': '*', 'Cache-Control': 'no-store' });
+      if (q.get('strict') === '1' || q.get('json') === '1') throw e; ok = false;
+    }
+    if (q.get('debug') === '1') return send(res, 200, { ok: true, platform: pf, version: v.version, source: v.url, url: direct }, { 'Access-Control-Allow-Origin': '*', 'Cache-Control': 'no-store' });
     if (q.get('json') === '1') return send(res, 200, { platform: pf, version: v.version, url: direct, source: v.url, sha256: v.sha256 || '' }, { 'Access-Control-Allow-Origin': '*' });
     res.writeHead(302, { Location: direct, 'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': '*', 'X-Direct': ok ? '1' : '0' });
     res.end();
