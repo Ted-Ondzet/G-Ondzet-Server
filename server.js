@@ -338,6 +338,66 @@ function dlApp(data, id) {
   if (!a) throw new HttpErr(404, 'Application introuvable');
   return a;
 }
+// <dl-resolve>
+// v5.63 : lien de telechargement DIRECT. Les liens MediaFire / Google Drive / Dropbox ouvrent une page web : le serveur lit cette page, en tire l'adresse du vrai fichier et redirige dessus (site et appli telechargent le fichier sans passer par la page).
+// Seuls les liens deja enregistres dans la liste des telechargements sont resolus (jamais une adresse donnee par le visiteur).
+const UA_WEB = 'Mozilla/5.0 (Linux; Android 13; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36';
+const htmlDec = t => String(t).replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&#x2F;/gi, '/');
+function driveId(u) {
+  const m = /\/file\/d\/([\w-]{10,})/.exec(u.pathname);
+  if (m) return m[1];
+  const id = (u.searchParams.get('id') || '').trim();
+  return /^[\w-]{10,}$/.test(id) ? id : null;
+}
+function parseDriveForm(html) {   // page « impossible d'analyser ce fichier » (gros fichiers) : le formulaire contient les vrais parametres
+  const f = /<form[^>]+action="(https:\/\/drive\.usercontent\.google\.com\/download)"[^>]*>([\s\S]*?)<\/form>/i.exec(html);
+  if (!f) return null;
+  const q = new URLSearchParams(), re = /<input[^>]*>/gi;
+  let m;
+  while ((m = re.exec(f[2]))) {
+    const n = /name="([^"]+)"/.exec(m[0]), v = /value="([^"]*)"/.exec(m[0]);
+    if (n) q.set(n[1], v ? htmlDec(v[1]) : '');
+  }
+  return q.has('id') ? f[1] + '?' + q.toString() : null;
+}
+function parseMediafire(html) {   // bouton « Download » : lien en clair, ou brouille en base64 (data-scrambled-url)
+  const sc = /data-scrambled-url="([A-Za-z0-9+\/=]+)"/.exec(html);
+  if (sc) { try { const u = Buffer.from(sc[1], 'base64').toString('utf8'); if (/^https:\/\//.test(u)) return u; } catch (e) { } }
+  const m = /href="(https?:\/\/download[0-9]*\.mediafire\.com\/[^"]+)"/i.exec(html);
+  return m ? htmlDec(m[1]).replace(/^http:/, 'https:') : null;
+}
+const DIRECT_CACHE = new Map();
+async function resolveDirect(src) {
+  const hit = DIRECT_CACHE.get(src);
+  if (hit && Date.now() - hit.ts < 10 * 60e3) return hit.url;
+  let u; try { u = new URL(src); } catch (e) { return src; }
+  const host = u.hostname.toLowerCase();
+  let out = src;
+  if (host === 'drive.google.com' || host === 'docs.google.com' || host === 'drive.usercontent.google.com') {
+    const id = driveId(u);
+    if (!id) throw new HttpErr(502, 'Lien Google Drive non reconnu (il faut un lien de fichier partagé « Tous les utilisateurs disposant du lien »)');
+    out = 'https://drive.usercontent.google.com/download?id=' + id + '&export=download&confirm=t';
+    const ac = new AbortController(), tm = setTimeout(() => ac.abort(), 15000);
+    try {   // gros fichier : Google renvoie une page d'avertissement avec le formulaire de confirmation
+      const r = await fetch(out, { headers: { 'User-Agent': UA_WEB }, signal: ac.signal });
+      if (/text\/html/i.test(r.headers.get('content-type') || '')) { const f = parseDriveForm(await r.text()); if (f) out = f; }
+      else ac.abort();
+    } catch (e) { /* Google injoignable : on garde l'adresse confirm=t */ }
+    clearTimeout(tm);
+  } else if (/(^|\.)mediafire\.com$/.test(host) && !/^download[0-9]*\./.test(host)) {
+    let html;
+    try { const r = await fetch(src, { headers: { 'User-Agent': UA_WEB, 'Accept-Language': 'en' }, signal: AbortSignal.timeout(15000) }); html = await r.text(); }
+    catch (e) { throw new HttpErr(502, 'MediaFire injoignable'); }
+    out = parseMediafire(html);
+    if (!out) throw new HttpErr(502, 'Lien direct MediaFire introuvable (fichier supprimé, lien de dossier ou page modifiée)');
+  } else if (/(^|\.)dropbox\.com$/.test(host)) {
+    u.searchParams.set('dl', '1'); out = u.toString();
+  }
+  if (DIRECT_CACHE.size > 200) DIRECT_CACHE.clear();
+  DIRECT_CACHE.set(src, { url: out, ts: Date.now() });
+  return out;
+}
+// </dl-resolve>
 const dlOut = d => ({ ts: d.ts, src: d.src || '', apps: d.data.apps });
 const pub = u => ({ username: u.name, avatar: avatarUrl(u) });
 // v5.23 : amis / groupes
@@ -1042,6 +1102,22 @@ const routes = {
       out.inSync = !out.diffs.length;
     }
     send(res, 200, out);
+  },
+  // v5.63 : /public/dl?platform=android[&version=5.77.5][&json=1][&strict=1] -> redirige vers le FICHIER (MediaFire / Drive resolus). json=1 : renvoie l'adresse directe. strict=1 : erreur si le lien direct est introuvable (sinon on renvoie vers le lien enregistre).
+  'GET /public/dl': async (req, res, url) => {
+    const q = url.searchParams, pf = String(q.get('platform') || '').toLowerCase().trim();
+    if (!PF_RE.test(pf)) throw new HttpErr(400, 'Plateforme invalide');
+    const d = await dlData(), app = dlApp(d.data, q.get('app') ? String(q.get('app')) : ''), p = app.platforms[pf];
+    if (!p) throw new HttpErr(404, 'Plateforme introuvable');
+    const ver = q.get('version') ? String(q.get('version')) : p.latest;
+    const v = (p.versions || []).find(x => x.version === ver) || (q.get('version') ? null : (p.versions || [])[(p.versions || []).length - 1]);
+    if (!v || !v.url) throw new HttpErr(404, 'Aucun lien publié pour cette version');
+    let direct = v.url, ok = true;
+    try { direct = await resolveDirect(v.url); }
+    catch (e) { if (q.get('strict') === '1' || q.get('json') === '1') throw e; ok = false; }
+    if (q.get('json') === '1') return send(res, 200, { platform: pf, version: v.version, url: direct, source: v.url, sha256: v.sha256 || '' }, { 'Access-Control-Allow-Origin': '*' });
+    res.writeHead(302, { Location: direct, 'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': '*', 'X-Direct': ok ? '1' : '0' });
+    res.end();
   },
   // v5.62 : donnees publiques lues par le site (CORS ouvert, aucune information privee)
   'GET /public/versions.json': async (req, res) => { send(res, 200, (await dlData()).data, PUB_HEADERS); },
