@@ -35,6 +35,7 @@ function initDb() {
   gunlocks: load('gunlocks.json', {}),    // v5.36 : pseudo en minuscules -> [noms des jeux débloqués (Compte Jeux)]
   coffre: load('coffre.json', null),      // v5.47 : coffre Steam CHIFFRE (la phrase secrète ne quitte jamais le navigateur de l'administrateur) { vault: {v,s,i,c}, ts, src, prev }
   catalog: load('catalog.json', { games: [], ts: 0 }),
+  dlcount: load('dlcount.json', {}),       // v5.81 : nombre de telechargements par plateforme { windows: { total, versions: {'11.2': n}, days: {'2026-11-30': n}, last } }
   downloads: load('downloads.json', null),   // v5.62 : liens de telechargement par plateforme (source de verite = ce serveur) { data: {schema, apps:[...]}, ts, src }
   coffrepub: load('coffrepub.json', { on: false, auto: false, vault: null, ts: 0 }),   // v5.62 : copie CHIFFREE du coffre publiee sur /public/coffre.json (pour le site)   // v5.47 : liste des jeux (noms seulement) pour « envoyer un jeu » depuis /admin
   seq: Object.assign({ msg: 0, notif: 0, dm: 0, grp: 0, gmsg: 0, purchase: 0 }, load('seq.json', {}))
@@ -304,6 +305,11 @@ const pubOut = () => ({ on: !!db.coffrepub.on, auto: !!db.coffrepub.auto, ts: db
 const coffreOut = () => Object.assign(db.coffre && db.coffre.vault ? { vault: db.coffre.vault, ts: db.coffre.ts, src: db.coffre.src || '', hasPrev: !!db.coffre.prev } : { vault: null, ts: 0, src: '', hasPrev: false }, { pub: pubOut() });
 // v5.62 : liens de telechargement (par application et par plateforme) geres ici, publies sur /public/versions.json (meme format que versions.json du site)
 const PF_RE = /^[a-z0-9_-]{2,20}$/;
+// v5.80 : l'appli PC demande /public/dl?platform=pc (et le site garde la cle « windows ») : « pc » = « windows ». « 11.2 » = « 11.2.0 » = « 11.02 » pour la comparaison des versions.
+const PF_ALIAS = { pc: 'windows', win: 'windows', win32: 'windows', win64: 'windows' };
+const pfName = v => { v = String(v == null ? '' : v).toLowerCase().trim(); return PF_ALIAS[v] || v; };
+const verNums = v => String(v == null ? '' : v).replace(/^v/i, '').split(/[.\-_]/).map(x => parseInt(x, 10) || 0);
+function verSame(a, b) { const x = verNums(a), y = verNums(b); for (let i = 0; i < Math.max(x.length, y.length); i++) if ((x[i] || 0) !== (y[i] || 0)) return false; return true; }
 const clip = (v, n) => typeof v === 'string' ? v.replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, n) : '';
 const httpsUrl = v => { if (typeof v !== 'string' || v.length > 2000) return null; try { return new URL(v.trim()).protocol === 'https:' ? v.trim() : null; } catch (e) { return null; } };
 function dlSanitize(j) {   // garde les champs inconnus du site, nettoie les champs connus
@@ -430,7 +436,24 @@ async function resolveDirect(src) {
   return out;
 }
 // </dl-resolve>
-const dlOut = d => ({ ts: d.ts, src: d.src || '', apps: d.data.apps });
+// v5.81 : nombre de telechargements par plateforme. Un telechargement = une demande de /public/dl qui redirige vers le fichier (appli Android, appli PC en secours, bouton du site si le site ajoute &count=1 a json=1).
+// Une meme adresse IP n'est comptee qu'une fois par version et par 30 minutes (les relances automatiques de l'appli ne gonflent pas le chiffre).
+const dayKey = t => new Date(t).toISOString().slice(0, 10);
+function dlCountHit(req, pf, version) {
+  if (limited('dlc|' + ipOf(req) + '|' + pf + '|' + version, 1, 1800e3)) return false;
+  const c = db.dlcount[pf] || (db.dlcount[pf] = { total: 0, versions: {}, days: {}, last: 0 }), now = Date.now(), dk = dayKey(now);
+  c.total++; c.versions[version] = (c.versions[version] || 0) + 1; c.days[dk] = (c.days[dk] || 0) + 1; c.last = now;
+  const ks = Object.keys(c.days).sort(); while (ks.length > 62) delete c.days[ks.shift()];
+  save('dlcount'); return true;
+}
+function dlCounts() {
+  const out = {}, now = Date.now(), today = dayKey(now), week = []; for (let i = 0; i < 7; i++) week.push(dayKey(now - i * 864e5));
+  for (const [pf, c] of Object.entries(db.dlcount || {})) { const d = c.days || {}; out[pf] = { total: c.total || 0, today: d[today] || 0, week: week.reduce((n, k) => n + (d[k] || 0), 0), last: c.last || 0, versions: c.versions || {} }; }
+  return out;
+}
+// /public/versions.json : meme format que le site + « downloads » (total) sur chaque plateforme de la premiere application ; la liste enregistree n'est pas modifiee
+const dlPublic = data => Object.assign({}, data, { apps: data.apps.map((a, i) => i ? a : Object.assign({}, a, { platforms: Object.fromEntries(Object.entries(a.platforms || {}).map(([k, p]) => [k, Object.assign({}, p, { downloads: ((db.dlcount || {})[k] || {}).total || 0 })])) })) });
+const dlOut = d => ({ ts: d.ts, src: d.src || '', apps: d.data.apps, counts: dlCounts() });
 const pub = u => ({ username: u.name, avatar: avatarUrl(u) });
 // v5.23 : amis / groupes
 const dn = k => (db.users[k] ? db.users[k].name : k);                                   // pseudo affiché
@@ -1075,7 +1098,7 @@ const routes = {
   'POST /v1/admin/downloads/link': async (req, res) => {
     admin(req);
     const b = await readJson(req, 20e3), d = await dlData();
-    const pf = String(b.platform || '').toLowerCase().trim();
+    const pf = pfName(b.platform);
     if (!PF_RE.test(pf)) throw new HttpErr(400, 'Plateforme invalide (2 à 20 lettres minuscules, chiffres, - ou _)');
     const url = httpsUrl(b.url);
     if (!url) throw new HttpErr(400, 'Lien invalide : une adresse https://… est obligatoire');
@@ -1100,7 +1123,7 @@ const routes = {
   'POST /v1/admin/downloads/delete': async (req, res) => {
     admin(req);
     const b = await readJson(req, 5e3), d = await dlData();
-    const pf = String(b.platform || '').toLowerCase().trim(), app = dlApp(d.data, b.app ? String(b.app) : ''), p = app.platforms[pf];
+    const pf = pfName(b.platform), app = dlApp(d.data, b.app ? String(b.app) : ''), p = app.platforms[pf];
     if (!p) throw new HttpErr(404, 'Plateforme introuvable');
     if (b.version === undefined || b.version === null || b.version === '') delete app.platforms[pf];
     else {
@@ -1138,12 +1161,12 @@ const routes = {
   },
   // v5.63 : /public/dl?platform=android[&version=5.77.5][&json=1][&strict=1] -> redirige vers le FICHIER (MediaFire / Drive resolus). json=1 : renvoie l'adresse directe. strict=1 : erreur si le lien direct est introuvable (sinon on renvoie vers le lien enregistre).
   'GET /public/dl': async (req, res, url) => {
-    const q = url.searchParams, pf = String(q.get('platform') || '').toLowerCase().trim();
+    const q = url.searchParams, pf = pfName(q.get('platform'));
     if (!PF_RE.test(pf)) throw new HttpErr(400, 'Plateforme invalide');
     const d = await dlData(), app = dlApp(d.data, q.get('app') ? String(q.get('app')) : ''), p = app.platforms[pf];
     if (!p) throw new HttpErr(404, 'Plateforme introuvable');
     const ver = q.get('version') ? String(q.get('version')) : p.latest;
-    const v = (p.versions || []).find(x => x.version === ver) || (q.get('version') ? null : (p.versions || [])[(p.versions || []).length - 1]);
+    const v = (p.versions || []).find(x => x.version === ver) || (q.get('version') ? (p.versions || []).find(x => verSame(x.version, ver)) : (p.versions || [])[(p.versions || []).length - 1]);
     if (!v || !v.url) throw new HttpErr(404, 'Aucun lien publié pour cette version');
     let direct = v.url, ok = true;
     try { direct = await resolveDirect(v.url); }
@@ -1152,12 +1175,13 @@ const routes = {
       if (q.get('strict') === '1' || q.get('json') === '1') throw e; ok = false;
     }
     if (q.get('debug') === '1') return send(res, 200, { ok: true, platform: pf, version: v.version, source: v.url, url: direct }, { 'Access-Control-Allow-Origin': '*', 'Cache-Control': 'no-store' });
+    if (q.get('json') !== '1' || q.get('count') === '1') dlCountHit(req, pf, v.version);   // v5.81 : json=1 seul = simple preparation du lien (pas un telechargement)
     if (q.get('json') === '1') return send(res, 200, { platform: pf, version: v.version, url: direct, source: v.url, sha256: v.sha256 || '' }, { 'Access-Control-Allow-Origin': '*' });
     res.writeHead(302, { Location: direct, 'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': '*', 'X-Direct': ok ? '1' : '0' });
     res.end();
   },
   // v5.62 : donnees publiques lues par le site (CORS ouvert, aucune information privee)
-  'GET /public/versions.json': async (req, res) => { send(res, 200, (await dlData()).data, PUB_HEADERS); },
+  'GET /public/versions.json': async (req, res) => { send(res, 200, dlPublic((await dlData()).data), PUB_HEADERS); },
   // v5.79.4 : coffre CHIFFRE lu directement par l'appli (toujours la derniere sauvegarde de l'admin, sans publication sur le site)
   'GET /v1/shopvault': async (req, res) => {
     if (!db.coffre || !vaultOk(db.coffre.vault)) throw new HttpErr(404, 'Aucun coffre sur le serveur');

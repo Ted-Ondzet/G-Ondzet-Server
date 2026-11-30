@@ -102,3 +102,12 @@ Le site Wix ne peut pas être modifié par le serveur : c'est donc **le serveur 
 - Routes admin (en-tête `x-admin-key`) : `POST /v1/admin/downloads/link {platform, version?, url, date?, notes?, sha256?, latest?}` (version existante = lien remplacé ; sans `version` = lien de la dernière version ; lien `https://` obligatoire) · `POST /v1/admin/downloads/delete {platform, version?}` · `POST /v1/admin/downloads/import` · `POST /v1/admin/coffre/publish {on?, auto?}`. `GET /v1/admin/downloads` lit maintenant la liste du serveur.
 - Côté site : dans la page de téléchargement, lire `https://TON-SERVEUR/public/versions.json` au lieu de `versions.json` ; dans `comptes.html`, remplacer la variable `VAULT` par `fetch('https://TON-SERVEUR/public/coffre.json').then(r => r.json())`.
 - Tests : `node test_publish.js` (lance son propre serveur et un faux site).
+
+## v5.80 : mises a jour automatiques de l'appli PC
+`/public/dl?platform=pc` et `POST /v1/admin/downloads/link {platform:"pc"}` sont acceptes : « pc » = « windows » (la cle publiee reste `windows`). Les numeros de version se comparent par nombres (`11.2` = `11.2.0`). Pour publier : /admin > Telechargements > Windows > version + lien de l'installateur Setup `.exe` (+ SHA-256). Test : `node test_pc.js`.
+
+## v5.81 : nombre de telechargements par plateforme
+Chaque demande de `/public/dl` qui redirige vers le fichier compte comme un telechargement (une meme IP = 1 par version et par 30 min). `json=1` seul (preparation du lien par le site) ne compte pas ; ajouter `&count=1` pour compter.
+- `/public/versions.json` : champ `downloads` (total) sur chaque plateforme de la premiere application.
+- `GET /v1/admin/downloads` : `counts` = `{ plateforme: { total, today, week, last, versions: { "11.2": n } } }`. Affiche dans /admin > Telechargements (carte de chaque plateforme + colonne par version).
+- Donnees : `dlcount.json` (sauvegarde GitHub / Upstash comme le reste). Test : `node test_counts.js`.
