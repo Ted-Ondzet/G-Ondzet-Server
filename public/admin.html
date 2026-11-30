@@ -261,7 +261,7 @@ table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;p
      <label class="chk" style="margin-top:10px"><input type="checkbox" id="dflatest" checked> Définir comme dernière version de cette plateforme</label>
      <div class="actions"><button class="btn" id="dfsave" type="button">Enregistrer le lien</button><button class="btn ghost" id="dfclear" type="button">Vider</button></div>
      <div class="sub">Si la version existe déjà, son lien est remplacé ; sinon elle est ajoutée. Laisse la version vide pour remplacer le lien de la dernière version.</div></div>
-    <div class="note" style="margin:12px 0">Adresse publique lue par le site : <span class="mono" id="dlpub"></span> <button class="btn ghost sm" id="dlpubcp" type="button">Copier</button> <button class="btn danger sm" id="dlresite" type="button">Recharger depuis le site</button></div>
+    <div class="note" style="margin:12px 0">Adresse publique lue par le site : <span class="mono" id="dlpub"></span> <button class="btn ghost sm" id="dlpubcp" type="button">Copier</button> <button class="btn ghost sm" id="dlcheck" type="button">Vérifier le site</button> <button class="btn danger sm" id="dlresite" type="button">Recharger depuis le site</button></div></div><div id="dlchk"></div>
     <div id="dlbox"><div class="empty">Chargement…</div></div>
    </section>
 
@@ -478,13 +478,20 @@ $('dfsave').onclick=async()=>{const b=$('dfsave');b.disabled=true;
   try{const body={platform:dlPf(),version:$('dfver').value.trim(),url:$('dfurl').value.trim(),latest:$('dflatest').checked?true:false};
     if($('dfdate').value)body.date=$('dfdate').value;if($('dfnotes').value.trim())body.notes=$('dfnotes').value.trim();if($('dfsha').value.trim())body.sha256=$('dfsha').value.trim();
     const j=await api('POST','/v1/admin/downloads/link',body);S.dl=Object.assign({site:S.dl&&S.dl.site||''},j);renderDl();renderDdl();dlClear();
-    toast((j.replaced?'Lien remplacé':'Version ajoutée')+' ('+j.platform+' '+j.version+') · publié sur le site ✓',true)}
+    toast((j.replaced?'Lien remplacé':'Version ajoutée')+' ('+j.platform+' '+j.version+') · enregistré sur le serveur ✓ — touche « Vérifier le site » pour voir si le site l\'affiche',true)}
   catch(e){toast(e.message,false)}b.disabled=false};
 async function dlDel(pf,ver){if(!confirm('Retirer la version '+ver+' ('+pf+') ?'))return;
   try{const j=await api('POST','/v1/admin/downloads/delete',{platform:pf,version:ver});S.dl=Object.assign({site:S.dl&&S.dl.site||''},j);renderDl();renderDdl();toast('Version retirée ✓',true)}catch(e){toast(e.message,false)}}
 $('dlpubcp').onclick=()=>copy($('dlpub').textContent,$('dlpubcp'));
 $('dlresite').onclick=async()=>{if(!confirm('Remplacer TOUS les liens du serveur par ceux de versions.json du site ?'))return;
   try{S.dl=await api('POST','/v1/admin/downloads/import');renderDl();renderDdl();toast('Liens rechargés depuis le site ✓',true)}catch(e){toast(e.message,false)}};
+$('dlcheck').onclick=async()=>{const b=$('dlcheck'),o=$('dlchk');b.disabled=true;o.textContent='';
+  try{const r=await api('GET','/v1/admin/downloads/check');
+    if(!r.reachable)o.append(h('div',{class:'note warn'},'Site injoignable : '+(r.error||'')));
+    else if(r.inSync)o.append(h('div',{class:'note'},'✅ Le site affiche exactement les mêmes liens que le serveur.'));
+    else{o.append(h('div',{class:'note warn'},'⚠️ Le site n\'affiche PAS ces liens : sa page de téléchargement lit encore son propre versions.json. Remplace l\'adresse lue par la page par '+location.origin+'/public/versions.json (voir la note ci-dessus).'));
+      r.diffs.forEach(x=>o.append(h('div',{class:'sub'},x.platform+' · serveur : '+(x.server.latest?'v'+x.server.latest:'—')+' · site : '+(x.site.latest?'v'+x.site.latest:'—'))))}}
+  catch(e){toast(e.message,false)}b.disabled=false};
 $('dlref').onclick=async()=>{$('dlref').disabled=true;await loadDownloads();$('dlref').disabled=false};
 
 /* ====== coffre Steam (dechiffre dans le navigateur) ====== */

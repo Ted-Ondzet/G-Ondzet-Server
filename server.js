@@ -479,7 +479,8 @@ function saveAudio(dataUrl) {
   return name;
 }
 // v5.44 : photo de profil du compte, en forme REDUITE (bulle ronde, ~128 px, quelques Ko), gardee sur le serveur et renvoyee a chaque connexion
-const AVATAR_MAX = 150 * 1024;   // taille maximale du data URL recu (l'appli envoie ~5-10 Ko)
+const AVATAR_MAX = 600 * 1024;   // v5.80 : photos 1024 px (page Profil sans flou) ; avant 150 Ko
+// (ancienne valeur : 150 * 1024)   // taille maximale du data URL recu (l'appli envoie ~5-10 Ko)
 function setAvatar(u, dataUrl) {
   const old = u.avatar || '';
   if (!dataUrl) u.avatar = '';
@@ -615,7 +616,7 @@ const routes = {
   },
   'POST /v1/register': async (req, res) => {
     if (limited('reg|' + ipOf(req), 10, 3600e3)) throw new HttpErr(429, 'Trop de créations de compte, réessaie plus tard');
-    const b = await readJson(req, 200e3);   // v5.44 : la demande peut contenir la photo de profil réduite
+    const b = await readJson(req, 700e3);   // v5.44 : la demande peut contenir la photo de profil (v5.80 : 1024 px, 700 Ko max)
     const name = str(b.username, 3, 20), pass = typeof b.password === 'string' ? b.password : '';
     const q = str(b.question, 3, 120), a = str(b.answer, 2, 120);
     if (!name || !USER_RE.test(name)) throw new HttpErr(400, 'Nom d\'utilisateur : 3 à 20 caractères (lettres, chiffres, _ . -)');
@@ -646,7 +647,7 @@ const routes = {
   'POST /v1/me/avatar': async (req, res) => {
     const u = auth(req);
     if (limited('av|' + u.name.toLowerCase(), 30, 3600e3)) throw new HttpErr(429, 'Trop de changements de photo, réessaie plus tard');
-    const b = await readJson(req, 200e3);
+    const b = await readJson(req, 700e3);   // v5.80 : 200 Ko -> 700 Ko
     setAvatar(u, b.image || '');
     send(res, 200, { avatar: avatarUrl(u) });
   },
@@ -1017,7 +1018,7 @@ const routes = {
     const u = auth(req), after = +url.searchParams.get('after') || 0, th = url.searchParams.get('theme');
     const l = db.notifs.filter(n => n.id > after && (!n.to || n.to.toLowerCase() === u.name.toLowerCase())
       && (n.theme == null || th == null || String(n.theme) === th)).slice(-50);   // v5.35 : sans ?theme= on renvoie tout (l'appli filtre) ; avant, un message vise sur un theme n'arrivait jamais
-    send(res, 200, { notifications: l });
+    send(res, 200, { notifications: l, vaultTs: (db.coffre && db.coffre.ts) || 0 });
   },
 
   // administrateur
@@ -1157,6 +1158,11 @@ const routes = {
   },
   // v5.62 : donnees publiques lues par le site (CORS ouvert, aucune information privee)
   'GET /public/versions.json': async (req, res) => { send(res, 200, (await dlData()).data, PUB_HEADERS); },
+  // v5.79.4 : coffre CHIFFRE lu directement par l'appli (toujours la derniere sauvegarde de l'admin, sans publication sur le site)
+  'GET /v1/shopvault': async (req, res) => {
+    if (!db.coffre || !vaultOk(db.coffre.vault)) throw new HttpErr(404, 'Aucun coffre sur le serveur');
+    send(res, 200, vaultClean(db.coffre.vault));
+  },
   'GET /public/coffre.json': async (req, res) => {
     if (!db.coffrepub.on || !vaultOk(db.coffrepub.vault)) throw new HttpErr(404, 'Aucun coffre publié');
     send(res, 200, vaultClean(db.coffrepub.vault), PUB_HEADERS);
