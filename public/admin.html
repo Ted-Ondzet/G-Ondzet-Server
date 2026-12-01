@@ -197,6 +197,12 @@ table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;p
     <div class="card" id="users"></div>
    </section>
 
+   <section id="s-support" hidden>
+    <h2 class="ptitle">Assistance</h2><p class="psub">Messages des clients à l’assistante G-Ondzet : chaque fil est classé sur le profil du client.</p>
+    <div class="card" id="sup"></div>
+    <div class="card" id="supt" hidden style="margin-top:12px;padding:14px"></div>
+   </section>
+
    <section id="s-chat" hidden>
     <h2 class="ptitle">Chat</h2><p class="psub">Derniers messages : supprime ceux qui posent problème.</p>
     <div class="toolbar"><input id="cq" type="search" placeholder="Rechercher un auteur ou un mot…"></div>
@@ -275,7 +281,7 @@ const $=id=>document.getElementById(id);
 let key=sessionStorage.gkey||'';
 if(/; wv\)/.test(navigator.userAgent))document.documentElement.classList.add('inapp');   // appli Android : place pour les boutons ⚙ ⟳
 const T=['NVIDIA','PS5','Xbox','Steam','PS4','Switch 2'];
-const SECTIONS=[['dash','📊','Tableau de bord'],['buys','🛒','Achats'],['notify','📣','Notifications'],['users','👥','Comptes'],['chat','💬','Chat'],['vault','🔐','Coffre Steam'],['dl','⬇️','Téléchargements']];
+const SECTIONS=[['dash','📊','Tableau de bord'],['buys','🛒','Achats'],['notify','📣','Notifications'],['users','👥','Comptes'],['support','🎧','Assistance'],['chat','💬','Chat'],['vault','🔐','Coffre Steam'],['dl','⬇️','Téléchargements']];
 const S={ov:null,cat:{games:[],ts:0},dl:null,buyF:'pending',seen:null};
 let cur='dash',tt=0;
 function h(tag,a,...kids){const e=document.createElement(tag);if(a)for(const k in a){const v=a[k];if(v==null||v===false)continue;
@@ -316,7 +322,7 @@ async function load(silent){
   }catch(e){
     if(silent===true){setLive(false);return}
     delete sessionStorage.gkey;$('app').hidden=true;$('login').hidden=false;$('lerr').textContent=key?e.message:''}}
-function renderAll(){renderNav();renderStats();renderDashPending();renderBuys();renderNotifs();renderUsers();renderChat();fillUsers()}
+function renderAll(){renderNav();renderStats();renderDashPending();renderBuys();renderNotifs();renderUsers();renderChat();fillUsers();loadSupport()}
 
 /* ====== tableau de bord ====== */
 function pendingList(){return(S.ov.purchases||[]).filter(p=>p.status==='pending')}
@@ -432,6 +438,22 @@ function renderUsers(){
     h('button',{class:'btn ghost sm',type:'button',onclick:()=>{setMode('promo');$('to').value=u.username;go('notify');$('title').focus()}},'Message'),
     h('button',{class:'btn sm '+(u.banned?'ghost':'danger'),type:'button',onclick:()=>{api('POST','/v1/admin/ban',{username:u.username,banned:!u.banned}).then(reload).catch(e=>toast(e.message,false))}},u.banned?'Réactiver':'Suspendre'))))}
 $('uq').oninput=()=>S.ov&&renderUsers();
+
+/* ====== assistance G-Ondzet (v5.96) : un fil par client, classé sur son profil ; on répond en tant qu'assistante ====== */
+let SUPU='';
+async function loadSupport(){try{const j=await api('GET','/v1/admin/support'),Z=$('sup');Z.textContent='';
+  setBadge('support',j.clients.filter(c=>c.waiting).length);
+  if(!j.clients.length){Z.append(h('div',{class:'empty'},'Aucun message pour le moment'));return}
+  j.clients.forEach(c=>Z.append(h('div',{class:'li'},c.avatar?h('img',{class:'av',src:c.avatar,alt:'',style:'object-fit:cover'}):h('div',{class:'av'},(c.username||'?').charAt(0).toUpperCase()),
+    h('div',{class:'grow'},h('div',{class:'t'},c.username),h('div',{class:'sub'},'Compte créé le '+fmtD(c.created)+' · '+c.count+' message(s) · '+ago(c.last)),h('div',null,(c.waiting?'Client : ':'Assistante : ')+c.text.slice(0,100))),
+    c.waiting?h('span',{class:'tag warn'},'À répondre'):null,c.banned?h('span',{class:'tag bad'},'Suspendu'):null,
+    h('button',{class:'btn ghost sm',type:'button',onclick:()=>openThread(c.username)},'Ouvrir'))))}catch(e){}}
+async function openThread(u){try{SUPU=u;const j=await api('GET','/v1/admin/support/thread?user='+encodeURIComponent(u)),T=$('supt'),p=j.profile;T.hidden=false;T.textContent='';
+  T.append(h('div',{class:'t'},'Profil client : '+p.username+(p.banned?' (suspendu)':'')),h('div',{class:'sub'},'Compte créé le '+fmtD(p.created)));
+  j.messages.forEach(m=>T.append(h('div',{style:'margin:8px 0;padding:8px 10px;border-radius:10px;background:rgba(127,127,127,.12)'+(m.from==='assistante'?';border-left:3px solid #76b900':'')},
+    h('div',null,(m.from==='client'?p.username:'Assistante')+' : '+(m.text||(m.image?'(image)':m.audio?'(vocal)':''))),h('div',{class:'sub'},fmt(m.ts)))));
+  const t=h('input',{type:'text',placeholder:'Réponse de l’assistante…',style:'width:100%;margin-top:8px'}),send=()=>api('POST','/v1/admin/support/reply',{user:u,text:t.value}).then(()=>{openThread(u);loadSupport()}).catch(e=>toast(e.message,false));
+  t.onkeydown=e=>{if(e.key==='Enter')send()};T.append(t,h('button',{class:'btn sm',type:'button',style:'margin-top:8px',onclick:send},'Envoyer'));T.scrollIntoView({behavior:'smooth'})}catch(e){toast(e.message,false)}}
 
 /* ====== chat ====== */
 function renderChat(){
