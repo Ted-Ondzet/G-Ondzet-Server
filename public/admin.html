@@ -337,7 +337,7 @@ function renderDdl(){
   const app=d.apps[0];if(!app){box.append(h('div',{class:'empty'},'Aucune version publiée'));return}
   const pl=app.platforms||{};
   ['android','ios','windows'].forEach(k=>{const p=pl[k]||{},cur=(p.versions||[]).find(v=>v.version===p.latest),ok=!!(cur&&safeUrl(cur.url)),pf=PF[k];
-    box.append(h('div',{class:'li'},h('div',{class:'ico'},pf[0]),h('div',{class:'grow'},h('div',{class:'t'},pf[1]),h('div',{class:'sub'},p.latest?'Version '+p.latest:'Aucune version')),
+    box.append(h('div',{class:'li'},h('div',{class:'ico'},pf[0]),h('div',{class:'grow'},h('div',{class:'t'},pf[1]),h('div',{class:'sub'},(p.latest?'Version '+p.latest:'Aucune version')+' · ⬇ '+dc(k).total)),
       h('span',{class:'tag '+(ok?'ok':p.latest?'warn':'')},ok?'Disponible':p.latest?'Lien à venir':'Bientôt')))})}
 
 /* ====== achats ====== */
@@ -445,6 +445,7 @@ $('cq').oninput=()=>S.ov&&renderChat();
 
 /* ====== telechargements (versions.json du site) ====== */
 const PF={android:['🤖','Android'],ios:['🍎','iOS'],windows:['🪟','Windows']};
+const dc=k=>((S.dl&&S.dl.counts)||{})[k]||{total:0,today:0,week:0,versions:{}};
 async function loadDownloads(quiet){
   try{S.dl=await api('GET','/v1/admin/downloads');renderDl();renderDdl()}
   catch(e){S.dl=null;if(!quiet){$('dlbox').textContent='';$('dlbox').append(h('div',{class:'note warn'},'Impossible de lire les infos de téléchargement : '+e.message))}
@@ -458,11 +459,12 @@ function renderDl(){
     keys.filter(k=>pl[k]||PF[k]).forEach(k=>{
       const p=pl[k]||{latest:null,versions:[]},vs=(p.versions||[]).slice(),cur=vs.find(v=>v.version===p.latest)||vs[vs.length-1]||null,url=cur&&safeUrl(cur.url),ok=!!url,pf=PF[k]||['📦',k];
       const hist=vs.length>0?h('details',null,h('summary',{class:'sub',style:'cursor:pointer'},vs.length+' versions publiées'),
-        h('table',null,h('tr',null,h('th',null,'Version'),h('th',null,'Date'),h('th',null,'Lien'),h('th',null,'')),
-          vs.slice().reverse().map(v=>h('tr',null,h('td',null,v.version),h('td',null,v.date?fmtD(v.date):'—'),h('td',null,safeUrl(v.url)?h('a',{href:v.url,target:'_blank',rel:'noopener',style:'color:var(--acc2)'},'Télécharger'):'—'),h('td',null,h('button',{class:'btn ghost sm',type:'button',onclick:()=>dlFill(k,v)},'✏️'),' ',h('button',{class:'btn danger sm',type:'button',onclick:()=>dlDel(k,v.version)},'🗑')))))):null;
+        h('table',null,h('tr',null,h('th',null,'Version'),h('th',null,'Date'),h('th',null,'Lien'),h('th',null,'⬇'),h('th',null,'')),
+          vs.slice().reverse().map(v=>h('tr',null,h('td',null,v.version),h('td',null,v.date?fmtD(v.date):'—'),h('td',null,safeUrl(v.url)?h('a',{href:v.url,target:'_blank',rel:'noopener',style:'color:var(--acc2)'},'Télécharger'):'—'),h('td',null,String((dc(k).versions||{})[v.version]||0)),h('td',null,h('button',{class:'btn ghost sm',type:'button',onclick:()=>dlFill(k,v)},'✏️'),' ',h('button',{class:'btn danger sm',type:'button',onclick:()=>dlDel(k,v.version)},'🗑')))))):null;
       grid.append(h('div',{class:'dl'+(ok?' ok':'')},
         h('div',{class:'pf'},h('span',{class:'ico'},pf[0]),pf[1],h('span',{class:'grow'}),h('span',{class:'tag '+(ok?'ok':p.latest?'warn':'')},ok?'Disponible':p.latest?'Lien à venir':'Bientôt')),
         h('div',{class:'big'},p.latest?'v'+p.latest:'—'),
+        h('div',{class:'sub'},'⬇ '+dc(k).total+' téléchargement'+(dc(k).total>1?'s':'')+' · '+dc(k).today+" aujourd'hui · "+dc(k).week+' sur 7 jours'),
         h('div',{class:'sub'},cur?(cur.date?'Publiée le '+fmtD(cur.date):'Date non renseignée')+(cur.notes?' · '+cur.notes:''):'Aucune version publiée'),
         h('div',{class:'actions',style:'margin:0'},ok?h('a',{class:'btn sm',href:url,target:'_blank',rel:'noopener',style:'text-decoration:none'},'Télécharger ↗'):null,ok?h('button',{class:'btn ghost sm',type:'button',onclick:()=>copy(url)},'Copier le lien'):null,h('button',{class:'btn ghost sm',type:'button',onclick:()=>dlFill(k,cur||{version:p.latest||''})},ok?'✏️ Remplacer le lien':'✏️ Ajouter le lien')),
         cur&&cur.sha256?h('div',null,h('div',{class:'sub'},'SHA-256'),h('div',{class:'mono'},cur.sha256)):null,hist))});
