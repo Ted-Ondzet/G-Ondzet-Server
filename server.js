@@ -980,7 +980,10 @@ const routes = {
     if (dup) return send(res, 200, { id: dup.id, status: dup.status });
     const image = b.image ? saveImage(b.image) : null;   // v5.39 : photo enregistrée comme les images du chat (/uploads/...), affichée dans /admin
     const note = typeof b.note === 'string' ? clean(b.note).slice(0, 200) : '';
-    const p = { id: ++db.seq.purchase, user: u.name, kind, item: clean(item), acc, theme, tx, image, note, status: 'pending', ts: Date.now() };
+    // v5.94 : méthode de paiement (momo = MTN MoMo Pay en FCFA ; binance = USDT sur BSC / BEP20) + montant affiché à l'administrateur
+    const method = b.method === 'binance' ? 'binance' : 'momo', cur = method === 'binance' ? 'USDT' : 'FCFA';
+    const amount = Number.isFinite(+b.amount) && +b.amount > 0 && +b.amount < 1e6 ? Math.round(+b.amount * 100) / 100 : null;
+    const p = { id: ++db.seq.purchase, user: u.name, kind, item: clean(item), acc, theme, tx, image, note, method, cur, amount, status: 'pending', ts: Date.now() };
     db.purchases.push(p);
     if (db.purchases.length > 2000) db.purchases.splice(0, db.purchases.length - 2000);
     save('purchases', 'seq');
