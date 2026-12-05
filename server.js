@@ -538,7 +538,7 @@ const durOf = v => Math.max(0, Math.min(60000, Math.round(+v || 0)));
 const USER_RE = /^[A-Za-z0-9_.-]{3,20}$/;
 // v5.37 : clé de déblocage d'un jeu : « Nom#2 » (compte 2 de ce jeu) ou « Nom » seul (ancien format = tous les comptes du jeu)
 const gameKey = (name, acc) => acc ? name + '#' + acc : name;
-const THEME_NAMES = ['NVIDIA', 'PlayStation 5', 'Xbox', 'Steam', 'PlayStation 4', 'Switch 2'];
+const THEME_NAMES = ['NVIDIA', 'PlayStation 5', 'Xbox', 'Steam', 'PlayStation 4', 'Switch 2', 'Steam Old'];
 // ---------------------------------------------------------------- v5.25 : mes comptes Steam (liste lisible) + coffre chiffré (illisible par le serveur)
 function steamIdOf(v) {
   v = String(v || '').trim();
@@ -651,7 +651,7 @@ const routes = {
     if (!/^[0-9a-f]{64}$/.test(dev)) throw new HttpErr(400, 'Appareil invalide');
     const rec = db.trials[dev] || (db.trials[dev] = {}), now = Date.now();
     const th = Number.isInteger(b.start) ? b.start : -1;
-    if (th >= 1 && th <= 5 && !rec[th]) { rec[th] = now; save('trials'); }   // le serveur fixe la date : l'horloge du téléphone n'est pas crue
+    if (th >= 1 && th <= 6 && !rec[th]) { rec[th] = now; save('trials'); }   // le serveur fixe la date : l'horloge du téléphone n'est pas crue
     send(res, 200, { now, trials: rec });
   },
   'POST /v1/register': async (req, res) => {
@@ -966,7 +966,7 @@ const routes = {
     let theme = null;
     if (kind === 'theme') {
       theme = Number.isInteger(b.theme) ? b.theme : THEME_NAMES.findIndex(n => n.toLowerCase() === item.toLowerCase());
-      if (!(theme >= 1 && theme <= 5)) throw new HttpErr(400, 'Thème invalide');
+      if (!(theme >= 1 && theme <= 6)) throw new HttpErr(400, 'Thème invalide');
     }
     const clean = x => x.replace(/[\u0000-\u001f<>]/g, '');
     // v5.37 : un jeu peut avoir plusieurs comptes dans le coffre (« Compte 1 », « Compte 2 »...) : acc = numéro du compte (1-99), comme sur le site Coffre Steam
@@ -1089,7 +1089,7 @@ const routes = {
     let to = null;
     if (b.to && String(b.to).trim()) { to = String(b.to).trim(); if (!db.users[to.toLowerCase()]) throw new HttpErr(404, 'Utilisateur introuvable : ' + to); to = db.users[to.toLowerCase()].name; }
     const theme = b.theme === '' || b.theme == null ? null : +b.theme;
-    if (theme != null && !(theme >= 0 && theme <= 5)) throw new HttpErr(400, 'Thème invalide');
+    if (theme != null && !(theme >= 0 && theme <= 6)) throw new HttpErr(400, 'Thème invalide');
     const n = { id: ++db.seq.notif, kind, title, body, code, to, theme, ts: Date.now() };
     db.notifs.push(n); save('notifs', 'seq');
     send(res, 201, n);
