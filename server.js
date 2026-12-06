@@ -28,6 +28,7 @@ function initDb() {
   gmsgs: load('gmsgs.json', []),
   steam: load('steam.json', {}),          // v5.25 : pseudo -> [{ id, label, steamId, shared }]
   vaults: load('vaults.json', {}),        // v5.25 : pseudo -> { blob (chiffré par l'appli, illisible ici), ts }          // v5.23 : messages de groupe { id, g, user, text, image, ts }
+  maccounts: load('maccounts.json', {}),  // v5.98 : pseudo en minuscules -> { blob (« Mes comptes » chiffré par l'appli, illisible ici), ts }
   trials: load('trials.json', {}),        // v5.31 : essais de thèmes -> empreinte appareil -> { thème: début (ms serveur) }
   purchases: load('purchases.json', []),  // v5.35 : achats (PIN / thème) { id, user, kind, item, theme, tx, status, ts, done } ; status = pending | accepted | refused
   unlocks: load('unlocks.json', {}),      // v5.35 : pseudo en minuscules -> [indices des thèmes débloqués]
@@ -140,7 +141,7 @@ async function ghFinal() { try { flush(); ghBusy = false; await ghPush(); } catc
 const R_URL = (process.env.UPSTASH_REDIS_REST_URL || '').replace(/\/+$/, ''), R_TOKEN = process.env.UPSTASH_REDIS_REST_TOKEN || '';
 const REMOTE = !GH_ON && /^(https:\/\/|http:\/\/localhost[:/])/.test(R_URL + '/') && !!R_TOKEN;
 const RK = 'gondzet:f:', RCHUNK = 700000, rQueue = new Set();
-const JSON_NAMES = ['users', 'sessions', 'messages', 'notifs', 'friends', 'dms', 'groups', 'gmsgs', 'steam', 'vaults', 'trials', 'purchases', 'unlocks', 'gunlocks', 'ugames', 'coffre', 'catalog', 'downloads', 'coffrepub', 'seq'];
+const JSON_NAMES = ['users', 'sessions', 'messages', 'notifs', 'friends', 'dms', 'groups', 'gmsgs', 'steam', 'vaults', 'maccounts', 'trials', 'purchases', 'unlocks', 'gunlocks', 'ugames', 'coffre', 'catalog', 'downloads', 'coffrepub', 'seq'];
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 async function rcmd(args) {
   const r = await fetch(R_URL, { method: 'POST', headers: { Authorization: 'Bearer ' + R_TOKEN, 'Content-Type': 'application/json' }, body: JSON.stringify(args), signal: AbortSignal.timeout(20000) });
@@ -690,6 +691,20 @@ const routes = {
     const b = await readJson(req, 700e3);   // v5.80 : 200 Ko -> 700 Ko
     setAvatar(u, b.image || '');
     send(res, 200, { avatar: avatarUrl(u) });
+  },
+  // v5.98 : « Mes comptes » de l'appli sauvegardés dans le compte G-Ondzet (bloc chiffré par l'appli : le serveur ne peut pas le lire)
+  'GET /v1/me/accounts': async (req, res) => {
+    const u = auth(req), r = db.maccounts[u.name.toLowerCase()];
+    send(res, 200, r ? { blob: r.blob, ts: r.ts } : { blob: '', ts: 0 });
+  },
+  'POST /v1/me/accounts': async (req, res) => {
+    const u = auth(req);
+    if (limited('macc|' + u.name.toLowerCase(), 120, 3600e3)) throw new HttpErr(429, 'Trop de sauvegardes, réessaie plus tard');
+    const b = await readJson(req, 200e3);
+    if (typeof b.blob !== 'string' || b.blob.length > 150e3) throw new HttpErr(400, 'Données invalides');
+    const rec = db.maccounts[u.name.toLowerCase()] = { blob: b.blob, ts: Date.now() };
+    save('maccounts');
+    send(res, 200, { ok: true, ts: rec.ts });
   },
   // mot de passe oublié : 1) la question  2) la réponse + nouveau mot de passe
   'POST /v1/recover/question': async (req, res) => {
