@@ -588,6 +588,13 @@ function callFor(u, id) {
   return c;
 }
 
+// v6.18 : modifications / suppressions de messages : journal en memoire envoye aux clients (champ « ops ») pour qu'ils mettent leur liste a jour
+const msgOps = [];
+function opsFor(kind, scope, after) {
+  if (!after) return [];
+  const lim = Date.now() - 3 * 864e5;
+  return msgOps.filter(o => o.k === kind && o.s === scope && o.t > lim).slice(-100).map(o => o.del ? { id: o.id, del: 1 } : { id: o.id, text: o.text });
+}
 const routes = {
   // v5.61 : photos de profil d'autres joueurs (amis, messages, groupes, recherche) : { avatars: { pseudo_minuscule: '/uploads/…' ou '' } }
   'GET /v1/avatars': async (req, res, url) => {
@@ -730,7 +737,7 @@ const routes = {
     const after = +url.searchParams.get('after') || 0;
     let l = db.messages.filter(m => m.id > after);
     if (!after) l = l.slice(-100);
-    send(res, 200, { messages: l.slice(0, 200) });
+    send(res, 200, { messages: l.slice(0, 200), ops: opsFor('global', '', after) });
   },
   'POST /v1/chat': async (req, res) => {
     const u = auth(req);
@@ -852,7 +859,7 @@ const routes = {
     assist(); if (!canDm(u, k)) throw new HttpErr(403, 'Ce joueur n\'est pas dans tes amis');
     let l = db.dms.filter(m => m.id > after && ((m.from === mk && m.to === k) || (m.from === k && m.to === mk)));
     if (!after) l = l.slice(-100);
-    send(res, 200, { messages: l.slice(0, 200).map(m => ({ id: m.id, user: dn(m.from), text: m.text, image: m.image, audio: m.audio, dur: m.dur, ts: m.ts })) });
+    send(res, 200, { messages: l.slice(0, 200).map(m => ({ id: m.id, user: dn(m.from), text: m.text, image: m.image, audio: m.audio, dur: m.dur, ts: m.ts, edited: m.edited ? 1 : 0 })), ops: opsFor('dm', [mk, k].sort().join('|'), after) });
   },
   'POST /v1/dm': async (req, res) => {
     const u = auth(req), mk = u.name.toLowerCase();
@@ -867,6 +874,36 @@ const routes = {
     if (db.dms.length > 5000) db.dms.splice(0, db.dms.length - 5000);
     save('dms', 'seq');
     send(res, 201, { id: m.id, user: u.name, text, image, audio: m.audio, dur: m.dur, ts: m.ts });
+  },
+  // v6.18 : modifier ou supprimer UN DE SES messages { kind: 'dm' | 'group' | 'global', id, action: 'edit' | 'delete', text }
+  'POST /v1/msg': async (req, res) => {
+    const u = auth(req), mk = u.name.toLowerCase();
+    if (limited('mop|' + u.name, 60, 60e3)) throw new HttpErr(429, 'Doucement : trop d\'actions');
+    const b = await readJson(req, 10e3), id = +b.id, kind = String(b.kind || ''), action = String(b.action || '');
+    if (!id || (action !== 'edit' && action !== 'delete')) throw new HttpErr(400, 'Requête invalide');
+    let arr, key, mine;
+    if (kind === 'dm') { arr = db.dms; key = 'dms'; mine = m => m.from === mk; }
+    else if (kind === 'group') { arr = db.gmsgs; key = 'gmsgs'; mine = m => String(m.user || '').toLowerCase() === mk; }
+    else if (kind === 'global') { arr = db.messages; key = 'messages'; mine = m => String(m.user || '').toLowerCase() === mk; }
+    else throw new HttpErr(400, 'Requête invalide');
+    const i = arr.findIndex(m => m.id === id && mine(m));
+    if (i < 0) throw new HttpErr(404, 'Introuvable');
+    const m = arr[i];
+    const scope = kind === 'dm' ? [m.from, m.to].sort().join('|') : kind === 'group' ? String(m.g) : '';
+    if (action === 'delete') {
+      arr.splice(i, 1);
+      if (m.image) fs.unlink(path.join(UP, m.image), () => { });
+      if (m.audio) fs.unlink(path.join(UP, m.audio), () => { });
+      msgOps.push({ k: kind, s: scope, id, del: 1, t: Date.now() });
+    } else {
+      const text = typeof b.text === 'string' ? b.text.trim().slice(0, 1000) : '';
+      if (!text) throw new HttpErr(400, 'Message vide');
+      m.text = text; m.edited = 1;
+      msgOps.push({ k: kind, s: scope, id, text, t: Date.now() });
+    }
+    if (msgOps.length > 2000) msgOps.splice(0, msgOps.length - 2000);
+    save(key);
+    send(res, 200, { ok: true });
   },
   'GET /v1/groups': async (req, res) => {
     const u = auth(req), mk = u.name.toLowerCase();
@@ -906,7 +943,7 @@ const routes = {
     if (!g || !g.members.includes(u.name.toLowerCase())) throw new HttpErr(404, 'Groupe introuvable');
     let l = db.gmsgs.filter(m => m.g === g.id && m.id > after);
     if (!after) l = l.slice(-100);
-    send(res, 200, { group: gpub(g), messages: l.slice(0, 200).map(m => ({ id: m.id, user: m.user, text: m.text, image: m.image, audio: m.audio, dur: m.dur, ts: m.ts })) });
+    send(res, 200, { group: gpub(g), messages: l.slice(0, 200).map(m => ({ id: m.id, user: m.user, text: m.text, image: m.image, audio: m.audio, dur: m.dur, ts: m.ts, edited: m.edited ? 1 : 0 })), ops: opsFor('group', String(g.id), after) });
   },
   'POST /v1/group': async (req, res) => {
     const u = auth(req);
