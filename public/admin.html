@@ -4,10 +4,10 @@
 <meta name="color-scheme" content="dark light">
 <title>G-Ondzet · Administration</title>
 <style>
-:root{--bg:#0a0e08;--bg2:#0e140b;--sf:#121a0e;--sf2:#18230f;--line:#25351a;--acc:#76b900;--acc2:#a6ff1a;--accfg:#071003;--txt:#edf3e6;--sub:#8fa083;--bad:#ff6161;--warn:#e6c84a;--info:#5cc8ff;--shadow:0 8px 28px rgba(0,0,0,.35)}
-@media (prefers-color-scheme:light){:root{--bg:#f1f4ed;--bg2:#e9eee3;--sf:#fff;--sf2:#f5f8f1;--line:#dbe4d1;--acc:#4f8a00;--acc2:#3f7000;--accfg:#fff;--txt:#10160c;--sub:#5b6a50;--bad:#c62828;--warn:#9a7400;--info:#0a74a8;--shadow:0 8px 24px rgba(20,40,10,.10)}}
+:root{--bg:#0c1014;--bg2:#11161b;--sf:#151b21;--sf2:#1b232a;--line:#242d36;--acc:#76b900;--acc2:#9be21a;--accfg:#08120a;--txt:#e8edf2;--sub:#8996a3;--bad:#ff6b6b;--warn:#e6c84a;--info:#5cc8ff;--shadow:0 10px 30px rgba(0,0,0,.35)}
+@media (prefers-color-scheme:light){:root{--bg:#f3f5f7;--bg2:#eef1f4;--sf:#fff;--sf2:#f6f8fa;--line:#e0e5ea;--acc:#4f8a00;--acc2:#3f7000;--accfg:#fff;--txt:#141a20;--sub:#5d6b78;--bad:#c62828;--warn:#9a7400;--info:#0a74a8;--shadow:0 10px 26px rgba(20,30,40,.10)}}
 *{box-sizing:border-box}html{-webkit-text-size-adjust:100%}
-body{margin:0;background:radial-gradient(900px 420px at 90% -10%,rgba(118,185,0,.12),transparent 60%),var(--bg);color:var(--txt);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;min-height:100vh}
+body{margin:0;background:var(--bg);font-variant-numeric:tabular-nums;color:var(--txt);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;min-height:100vh}
 [hidden]{display:none!important}
 h1,h2,h3,p{margin:0}
 button,input,select,textarea{font:inherit;color:inherit}
@@ -46,7 +46,7 @@ label{display:block;font-size:12px;font-weight:700;color:var(--sub);margin:0 0 5
 .brand b{display:block;font-size:16px;line-height:1.1}.brand small{color:var(--sub);font-size:12px}
 .top-r{display:flex;align-items:center;gap:10px}
 .live{font-size:12px;font-weight:700;color:var(--sub);display:flex;align-items:center;gap:6px}.live i{width:8px;height:8px;border-radius:50%;background:var(--sub);display:inline-block}.live.on i{background:var(--acc);box-shadow:0 0 8px var(--acc)}.live.off i{background:var(--bad)}
-.shell{display:grid;grid-template-columns:230px minmax(0,1fr);gap:22px;max-width:1220px;margin:0 auto;padding:18px}
+.shell>*{min-width:0}.shell{display:grid;grid-template-columns:230px minmax(0,1fr);gap:22px;max-width:1220px;margin:0 auto;padding:18px}
 #nav{position:sticky;top:76px;align-self:start;display:flex;flex-direction:column;gap:4px}
 #nav button{display:flex;align-items:center;gap:11px;width:100%;text-align:left;cursor:pointer;border:1px solid transparent;background:transparent;color:var(--sub);padding:10px 12px;border-radius:12px;font-weight:700}
 #nav button:hover{background:var(--sf);color:var(--txt)}#nav button.on{background:var(--sf);color:var(--txt);border-color:var(--line);box-shadow:inset 3px 0 0 var(--acc)}
@@ -110,6 +110,47 @@ table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;p
 #lerr{color:var(--bad);font-size:13px;min-height:18px;margin-top:10px}
 .toast{position:fixed;left:50%;bottom:22px;transform:translate(-50%,20px);z-index:80;max-width:min(92vw,520px);padding:12px 18px;border-radius:12px;font-weight:700;font-size:14px;background:var(--sf);border:1px solid var(--line);box-shadow:var(--shadow);opacity:0;pointer-events:none;transition:.2s}
 .toast.show{opacity:1;transform:translate(-50%,0)}.toast.ok{border-color:var(--acc);color:var(--acc2)}.toast.bad{border-color:var(--bad);color:var(--bad)}
+
+/* ===== v5.100 : habillage professionnel + fiche client ===== */
+.card{border-radius:14px;box-shadow:0 1px 0 rgba(255,255,255,.02)}
+.ptitle{font-size:24px;letter-spacing:-.01em}.psub{margin-bottom:18px}
+.top{padding:12px 22px}.logo{border-radius:9px}
+#nav button{padding:9px 12px;font-weight:600;font-size:14px}
+.ng{font-size:11px;font-weight:800;letter-spacing:.09em;text-transform:uppercase;color:var(--sub);padding:16px 12px 6px;opacity:.85}.ng:first-child{padding-top:2px}
+.stat{display:flex;align-items:center;gap:12px;padding:14px 16px}.stat .si{width:40px;height:40px;border-radius:11px;background:var(--sf2);border:1px solid var(--line);display:grid;place-items:center;font-size:19px;flex:none}
+.stat .n{font-size:24px;font-weight:800}.stat.hot .si{background:rgba(118,185,0,.16);border-color:var(--acc)}
+.stats{grid-template-columns:repeat(auto-fit,minmax(190px,1fr))}
+.av{object-fit:cover}.av.lg{width:84px;height:84px;font-size:34px;border-width:2px}.av.md{width:44px;height:44px;font-size:18px}
+.avw{position:relative;flex:none;display:inline-block}.dot{position:absolute;right:0;bottom:0;width:12px;height:12px;border-radius:50%;background:var(--acc);border:2px solid var(--sf)}
+.tcard{padding:0;overflow:hidden}
+.urow{display:grid;grid-template-columns:minmax(0,2.4fr) .7fr .8fr .9fr 1.1fr 28px;gap:14px;align-items:center;padding:12px 18px;border-top:1px solid var(--line);cursor:pointer;transition:background .12s}
+.urow:first-child{border-top:0}.urow:not(.hd):hover,.urow:not(.hd):focus-visible{background:var(--sf2);outline:none}
+.urow.hd{cursor:default;background:var(--sf2);color:var(--sub);font-size:11px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;padding:9px 18px}
+.uwho{display:flex;align-items:center;gap:12px;min-width:0}.uwho .t{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.msum{display:none}.chev{color:var(--sub);font-size:20px;text-align:right}
+.selsm{width:auto;min-width:170px}
+.back{margin-bottom:14px}
+.prof{display:flex;gap:18px;align-items:center;flex-wrap:wrap}.prof .nm{font-size:22px;font-weight:800;line-height:1.15}
+.prof .actions{margin:0 0 0 auto}
+.meta{display:flex;gap:6px 18px;flex-wrap:wrap;color:var(--sub);font-size:13px;margin-top:6px}
+.kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:14px 0}
+.kpi{display:flex;gap:12px;align-items:center;background:var(--sf);border:1px solid var(--line);border-radius:14px;padding:14px}
+.kpi-i{width:42px;height:42px;border-radius:11px;background:var(--sf2);border:1px solid var(--line);display:grid;place-items:center;font-size:20px;flex:none}
+.kpi-b{min-width:0}.kpi-n{font-size:22px;font-weight:800;line-height:1.15;word-break:break-word}.kpi-n.sm{font-size:16px}.kpi-l{color:var(--sub);font-size:12px;margin-top:2px}.kpi-s{margin-top:2px}
+.bars{display:flex;flex-direction:column;gap:12px}.bar-h{display:flex;justify-content:space-between;gap:10px;font-size:13px;margin-bottom:5px}.bar-h b{font-weight:700;min-width:0;word-break:break-word}.bar-h span{color:var(--sub);white-space:nowrap}
+.bar{height:8px;border-radius:99px;background:var(--bg2);overflow:hidden;border:1px solid var(--line)}.bar i{display:block;height:100%;background:linear-gradient(90deg,var(--acc),var(--acc2));border-radius:99px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;max-height:340px;overflow-y:auto}
+.chip{display:inline-flex;align-items:center;gap:7px;padding:6px 11px;border-radius:99px;background:var(--sf2);border:1px solid var(--line);font-size:13px}.chip small{color:var(--acc2);font-weight:700}
+.kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px 22px}.kv .k{font-size:11px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--sub);margin-bottom:3px}.kv .v{font-weight:600;word-break:break-word}
+.tscroll{overflow-x:auto}.tscroll table{min-width:520px}th,td{padding:9px 10px}th{font-size:11px;letter-spacing:.05em}
+.ud-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;align-items:start}.ud-grid>.card{margin:0}
+.cardh{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:14px}.cardh h3{font-size:15px}
+.sumrow{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+@media (max-width:860px){
+ .shell{grid-template-columns:minmax(0,1fr)}.ng{display:none}.top{padding:8px 12px}.ud-grid{grid-template-columns:1fr}.prof .actions{margin-left:0;width:100%}
+ .urow{grid-template-columns:minmax(0,1fr) 20px;padding:12px 14px}.urow.hd,.urow .c-hide{display:none}.msum{display:block}
+ .selsm{width:100%}.kpis{grid-template-columns:1fr 1fr}.kpi{padding:12px}.kpi-i{display:none}
+}
 </style></head><body>
 
 <div id="zoom"><img alt=""></div>
@@ -142,6 +183,7 @@ table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;p
      <div class="card"><div class="ch"><h3>À traiter</h3><button class="btn ghost sm" data-go="buys" type="button">Voir les achats</button></div><div id="dpend"></div></div>
      <div class="card"><div class="ch"><h3>Application</h3><button class="btn ghost sm" data-go="dl" type="button">Détails</button></div><div id="ddl"><div class="empty">Chargement…</div></div></div>
     </div>
+    <div class="card" style="margin-top:14px"><div class="ch"><h3>Nouveaux clients</h3><button class="btn ghost sm" data-go="users" type="button">Tous les comptes</button></div><div id="dnew"></div></div>
    </section>
 
    <section id="s-buys" hidden>
@@ -161,7 +203,7 @@ table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;p
       <div class="fld"><label for="body">Message</label><textarea id="body" rows="3" maxlength="600" placeholder="Ton message (600 caractères max)"></textarea></div>
       <div class="fgrid">
        <div class="fld"><label for="to">Destinataire</label><input id="to" list="ulist" placeholder="Pseudo précis (vide = tout le monde)" autocomplete="off"></div>
-       <div class="fld"><label for="theme">Thème concerné</label><select id="theme"><option value="">Tous les thèmes</option><option value="0">Thème NVIDIA</option><option value="1">Thème PlayStation 5</option><option value="2">Thème Xbox</option><option value="3">Thème Steam</option><option value="4">Thème PlayStation 4</option><option value="5">Thème Switch 2</option></select></div>
+       <div class="fld"><label for="theme">Thème concerné</label><select id="theme"><option value="">Tous les thèmes</option><option value="0">Thème NVIDIA</option><option value="1">Thème PlayStation 5</option><option value="2">Thème Xbox</option><option value="3">Thème Steam</option><option value="4">Thème PlayStation 4</option><option value="5">Thème Switch 2</option><option value="6">Thème Steam Old</option></select></div>
       </div>
      </div>
 
@@ -192,9 +234,13 @@ table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;p
    </section>
 
    <section id="s-users" hidden>
-    <h2 class="ptitle">Comptes</h2><p class="psub" id="usub"></p>
-    <div class="toolbar"><input id="uq" type="search" placeholder="Rechercher un pseudo…"></div>
-    <div class="card" id="users"></div>
+    <div id="u-list">
+     <h2 class="ptitle">Comptes clients</h2><p class="psub" id="usub"></p>
+     <div class="toolbar"><input id="uq" type="search" placeholder="Rechercher un pseudo…">
+      <select id="usort" class="selsm" aria-label="Trier"><option value="new">Plus récents</option><option value="active">Dernière activité</option><option value="hours">Plus d’heures de jeu</option><option value="buys">Plus d’achats</option><option value="name">Nom (A–Z)</option></select></div>
+     <div class="card tcard" id="users"></div>
+    </div>
+    <div id="u-detail" hidden></div>
    </section>
 
    <section id="s-support" hidden>
@@ -267,7 +313,7 @@ table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;p
      <label class="chk" style="margin-top:10px"><input type="checkbox" id="dflatest" checked> Définir comme dernière version de cette plateforme</label>
      <div class="actions"><button class="btn" id="dfsave" type="button">Enregistrer le lien</button><button class="btn ghost" id="dfclear" type="button">Vider</button></div>
      <div class="sub">Si la version existe déjà, son lien est remplacé ; sinon elle est ajoutée. Laisse la version vide pour remplacer le lien de la dernière version.</div></div>
-    <div class="note" style="margin:12px 0">Adresse publique lue par le site : <span class="mono" id="dlpub"></span> <button class="btn ghost sm" id="dlpubcp" type="button">Copier</button> <button class="btn ghost sm" id="dlcheck" type="button">Vérifier le site</button> <button class="btn danger sm" id="dlresite" type="button">Recharger depuis le site</button></div></div><div id="dlchk"></div>
+    <div class="note" style="margin:12px 0">Adresse publique lue par le site : <span class="mono" id="dlpub"></span> <button class="btn ghost sm" id="dlpubcp" type="button">Copier</button> <button class="btn ghost sm" id="dlcheck" type="button">Vérifier le site</button> <button class="btn danger sm" id="dlresite" type="button">Recharger depuis le site</button></div><div id="dlchk"></div>
     <div id="dlbox"><div class="empty">Chargement…</div></div>
    </section>
 
@@ -280,8 +326,9 @@ table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;p
 const $=id=>document.getElementById(id);
 let key=sessionStorage.gkey||'';
 if(/; wv\)/.test(navigator.userAgent))document.documentElement.classList.add('inapp');   // appli Android : place pour les boutons ⚙ ⟳
-const T=['NVIDIA','PS5','Xbox','Steam','PS4','Switch 2'];
-const SECTIONS=[['dash','📊','Tableau de bord'],['buys','🛒','Achats'],['notify','📣','Notifications'],['users','👥','Comptes'],['support','🎧','Assistance'],['chat','💬','Chat'],['vault','🔐','Coffre Steam'],['dl','⬇️','Téléchargements']];
+const T=['NVIDIA','PS5','Xbox','Steam','PS4','Switch 2','Steam Old'];
+const SECTIONS=[['dash','📊','Tableau de bord'],['buys','🛒','Achats'],['notify','📣','Notifications'],['support','🎧','Assistance'],['chat','💬','Chat'],['users','👥','Comptes'],['vault','🔐','Coffre Steam'],['dl','⬇️','Téléchargements']];
+const GROUPS={dash:'Général',buys:'Activité',users:'Clients',vault:'Outils'};
 const S={ov:null,cat:{games:[],ts:0},dl:null,buyF:'pending',seen:null};
 let cur='dash',tt=0;
 function h(tag,a,...kids){const e=document.createElement(tag);if(a)for(const k in a){const v=a[k];if(v==null||v===false)continue;
@@ -300,12 +347,23 @@ function copy(text,btn){
   if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(text).then(done,fb);else fb()}
 const safeUrl=u=>typeof u==='string'&&/^https?:\/\//i.test(u)?u:null;
 const reload=()=>load(true);
+/* ====== v5.100 : outils d'affichage (photo, durée, argent) ====== */
+const U={open:'',d:null,limit:60};
+const AVRE=/^\/uploads\/[\w.-]+$/;
+function avEl(url,name,cls){const ini=h('div',{class:'av '+(cls||'')},(name||'?').charAt(0).toUpperCase());if(!AVRE.test(url||''))return ini;
+  const im=h('img',{class:'av '+(cls||''),src:url,alt:'',loading:'lazy'});im.onerror=()=>im.replaceWith(ini);return im}
+const fmtH=ms=>{ms=+ms||0;const m=Math.round(ms/6e4);if(m<1)return ms>0?'< 1 min':'0 min';if(m<60)return m+' min';const hh=Math.floor(m/60),mm=m%60;return hh>=100?hh+' h':hh+' h'+(mm?' '+String(mm).padStart(2,'0'):'')};
+const nf=n=>new Intl.NumberFormat('fr-FR').format(n||0);
+const money=o=>{const k=Object.keys(o||{});return k.length?k.map(c=>nf(o[c])+' '+c).join(' · '):'—'};
+const isOn=ts=>!!ts&&Date.now()-ts<5*60e3;
+const seenTxt=ts=>ts?(isOn(ts)?'En ligne':ago(ts)):'Inconnue';
+
 
 /* ====== navigation ====== */
-function buildNav(){const n=$('nav');SECTIONS.forEach(([k,i,l])=>{if(k==='vault')n.append(h('div',{class:'sep'}));
+function buildNav(){const n=$('nav');SECTIONS.forEach(([k,i,l])=>{if(GROUPS[k])n.append(h('div',{class:'ng'},GROUPS[k]));
   n.append(h('button',{type:'button',id:'n-'+k,onclick:()=>go(k)},h('span',{class:'ic'},i),h('span',{class:'lb'},l),h('span',{class:'bd',id:'b-'+k,hidden:true})))})}
 function go(id){cur=id;sessionStorage.gsec=id;SECTIONS.forEach(([k])=>{$('s-'+k).hidden=k!==id;$('n-'+k).classList.toggle('on',k===id)});window.scrollTo(0,0);const nb=$('n-'+id),nv=$('nav');if(nv.scrollWidth>nv.clientWidth)nv.scrollTo({left:Math.max(0,nb.offsetLeft-12),behavior:'smooth'});
-  if(id==='vault')vaultEnter();if(id==='dl')loadDownloads();if(id==='notify')renderGames()}
+  if(id==='users'&&U.open)closeUser();if(id==='vault')vaultEnter();if(id==='dl')loadDownloads();if(id==='notify')renderGames()}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(b)go(b.dataset.go)});
 function setBadge(k,n){const b=$('b-'+k);b.hidden=!n;b.textContent=n}
 function setLive(ok){$('live').className='live '+(ok?'on':'off');$('livet').textContent=ok?'En ligne':'Hors ligne'}
@@ -322,16 +380,22 @@ async function load(silent){
   }catch(e){
     if(silent===true){setLive(false);return}
     delete sessionStorage.gkey;$('app').hidden=true;$('login').hidden=false;$('lerr').textContent=key?e.message:''}}
-function renderAll(){renderNav();renderStats();renderDashPending();renderBuys();renderNotifs();renderUsers();renderChat();fillUsers();loadSupport()}
+function renderAll(){renderNav();renderStats();renderDashPending();renderDashNew();renderBuys();renderNotifs();renderUsers();renderChat();fillUsers();loadSupport()}
 
 /* ====== tableau de bord ====== */
 function pendingList(){return(S.ov.purchases||[]).filter(p=>p.status==='pending')}
 function renderNav(){const n=pendingList().length;setBadge('buys',n);document.title=(n?'('+n+') ':'')+'G-Ondzet · Administration'}
 function renderStats(){
-  const o=S.ov,P=o.purchases||[],pend=pendingList().length,box=$('stats');box.textContent='';
-  [['buys',pend,'Achats en attente',pend>0],['buys',P.filter(p=>p.status==='accepted').length,'Achats acceptés'],['users',(o.users||[]).length,'Comptes clients'],
-   ['notify',(o.notifications||[]).length,'Notifications envoyées'],['chat',(o.messages||[]).length,'Messages récents'],['vault',S.cat.games.length,'Jeux au catalogue']]
-  .forEach(([go,n,l,hot])=>box.append(h('button',{type:'button',class:'stat'+(hot?' hot':''),'data-go':go},h('div',{class:'n'},n),h('div',{class:'l'},l))))}
+  const o=S.ov,P=o.purchases||[],pend=pendingList().length,box=$('stats'),Us=o.users||[],day=Date.now()-864e5;box.textContent='';
+  [['buys','🛒',pend,'Achats en attente',pend>0],['buys','✅',P.filter(p=>p.status==='accepted').length,'Achats acceptés'],['users','👥',Us.length,'Comptes clients'],
+   ['users','🟢',Us.filter(u=>u.seen>day).length,'Actifs sur 24 h'],['users','⏱️',fmtH(Us.reduce((t,u)=>t+(u.playMs||0),0)),'Heures de jeu (total)'],
+   ['notify','📣',(o.notifications||[]).length,'Notifications envoyées'],['chat','💬',(o.messages||[]).length,'Messages récents'],['vault','🎮',S.cat.games.length,'Jeux au catalogue']]
+  .forEach(([go,ic,n,l,hot])=>box.append(h('button',{type:'button',class:'stat'+(hot?' hot':''),'data-go':go},h('div',{class:'si'},ic),h('div',null,h('div',{class:'n'},n),h('div',{class:'l'},l)))))}
+function renderDashNew(){
+  const box=$('dnew'),L=(S.ov.users||[]).slice(0,5);box.textContent='';
+  if(!L.length){box.append(h('div',{class:'empty'},'Aucun compte pour le moment'));return}
+  L.forEach(u=>box.append(h('div',{class:'li'},h('div',{class:'avw'},avEl(u.avatar,u.username)),h('div',{class:'grow'},h('div',{class:'t'},u.username),h('div',{class:'sub'},'Inscrit '+ago(u.created))),
+    h('button',{class:'btn ghost sm',type:'button',onclick:()=>{go('users');openUser(u.username)}},'Voir la fiche'))))}
 function renderDashPending(){
   const box=$('dpend');box.textContent='';const L=pendingList().slice(0,5);
   if(!L.length){box.append(h('div',{class:'empty'},'Rien à traiter pour le moment ✓'));return}
@@ -366,6 +430,7 @@ function buyCard(p){
   const body=h('div',{class:'buy-b'});
   if(p.image){const im=h('img',{class:'proof',alt:'Preuve de paiement',title:'Agrandir',src:'/uploads/'+p.image});im.onclick=()=>{$('zoom').querySelector('img').src=im.src;$('zoom').style.display='flex'};body.append(im)}
   const info=h('div',{class:'grow'});
+  info.append(h('div',null,p.method==='binance'?'🟡 Binance · USDT (BSC / BEP20)':'📱 MTN MoMo Pay',p.amount?h('b',null,' · '+p.amount+' '+(p.cur||'FCFA')):''));
   if(p.tx)info.append(h('div',null,'ID transaction : ',h('b',null,p.tx)));
   if(p.image)info.append(h('div',{class:'sub'},'📷 Photo de la transaction jointe — touche l’image pour l’agrandir'));
   if(!p.tx&&!p.image)info.append(h('div',{class:'sub'},'Aucune preuve jointe'));
@@ -427,24 +492,89 @@ $('send').onclick=async()=>{
   }catch(e){toast(e.message,false)}
   btn.disabled=false};
 
-/* ====== comptes ====== */
+/* ====== comptes (liste + fiche client) ====== */
 function renderUsers(){
-  const U=$('users'),L=S.ov.users||[],q=norm($('uq').value),m=L.filter(u=>!q||norm(u.username).includes(q));U.textContent='';
-  $('usub').textContent=L.length+' compte'+(L.length>1?'s':'')+' · '+L.filter(u=>u.banned).length+' suspendu(s)';
-  if(!m.length){U.append(h('div',{class:'empty'},'Aucun compte'));return}
-  m.forEach(u=>U.append(h('div',{class:'li'},h('div',{class:'av'},(u.username||'?').charAt(0).toUpperCase()),
-    h('div',{class:'grow'},h('div',{class:'t'},u.username),h('div',{class:'sub'},'Inscrit le '+new Date(u.created).toLocaleDateString('fr-FR'))),
-    u.banned?h('span',{class:'tag bad'},'Suspendu'):null,
-    h('button',{class:'btn ghost sm',type:'button',onclick:()=>{setMode('promo');$('to').value=u.username;go('notify');$('title').focus()}},'Message'),
-    h('button',{class:'btn sm '+(u.banned?'ghost':'danger'),type:'button',onclick:()=>{api('POST','/v1/admin/ban',{username:u.username,banned:!u.banned}).then(reload).catch(e=>toast(e.message,false))}},u.banned?'Réactiver':'Suspendre'))))}
-$('uq').oninput=()=>S.ov&&renderUsers();
+  const B=$('users'),L=S.ov.users||[],q=norm($('uq').value),so=$('usort').value;B.textContent='';
+  $('usub').textContent=L.length+' compte'+(L.length>1?'s':'')+' · '+L.filter(u=>u.banned).length+' suspendu(s) · '+L.filter(u=>isOn(u.seen)).length+' en ligne';
+  const by={new:(a,b)=>b.created-a.created,active:(a,b)=>(b.seen||0)-(a.seen||0),hours:(a,b)=>(b.playMs||0)-(a.playMs||0),buys:(a,b)=>b.buys-a.buys||b.games-a.games,name:(a,b)=>a.username.localeCompare(b.username,'fr',{sensitivity:'base'})};
+  const m=L.filter(u=>!q||norm(u.username).includes(q)).sort(by[so]||by.new);
+  if(!m.length){B.append(h('div',{class:'empty'},L.length?'Aucun compte ne correspond':'Aucun compte'));return}
+  B.append(h('div',{class:'urow hd'},h('div',null,'Client'),h('div',null,'Jeux'),h('div',null,'Heures'),h('div',null,'Achats'),h('div',null,'Activité'),h('div')));
+  m.slice(0,U.limit).forEach(u=>{
+    const go=()=>openUser(u.username),row=h('div',{class:'urow',role:'button',tabindex:0,onclick:go,onkeydown:e=>{if(e.key==='Enter')go()}},
+      h('div',{class:'uwho'},h('div',{class:'avw'},avEl(u.avatar,u.username,'md'),isOn(u.seen)?h('i',{class:'dot'}):null),
+        h('div',{class:'grow'},h('div',{class:'t'},u.username,u.banned?h('span',{class:'tag bad',style:'margin-left:8px'},'Suspendu'):null),
+          h('div',{class:'sub'},'Inscrit le '+new Date(u.created).toLocaleDateString('fr-FR')),
+          h('div',{class:'sub msum'},u.games+' jeu(x) · '+fmtH(u.playMs)+' · '+u.buys+' achat(s)'+(u.pending?' · '+u.pending+' en attente':'')))),
+      h('div',{class:'c-hide'},String(u.games)),h('div',{class:'c-hide'},fmtH(u.playMs)),
+      h('div',{class:'c-hide'},String(u.buys),u.pending?h('span',{class:'tag warn',style:'margin-left:6px'},u.pending+' en attente'):null),
+      h('div',{class:'c-hide sub'},seenTxt(u.seen)),h('div',{class:'chev'},'›'));
+    B.append(row)});
+  if(m.length>U.limit)B.append(h('div',{style:'text-align:center;padding:14px'},h('button',{class:'btn ghost',type:'button',onclick:()=>{U.limit+=60;renderUsers()}},'Afficher plus ('+(m.length-U.limit)+')')))}
+$('uq').oninput=()=>{U.limit=60;S.ov&&renderUsers()};$('usort').onchange=()=>{U.limit=60;S.ov&&renderUsers()};
+
+async function openUser(name){
+  try{const d=await api('GET','/v1/admin/user?name='+encodeURIComponent(name));U.open=d.username;U.d=d;
+    $('u-list').hidden=true;const box=$('u-detail');box.hidden=false;box.textContent='';box.append(userDetail(d));window.scrollTo(0,0)}
+  catch(e){toast(e.message,false)}}
+function closeUser(){U.open='';U.d=null;const b=$('u-detail');b.hidden=true;b.textContent='';$('u-list').hidden=false}
+function kpi(ic,n,l,sub,small){return h('div',{class:'kpi'},h('div',{class:'kpi-i'},ic),h('div',{class:'kpi-b'},h('div',{class:'kpi-n'+(small?' sm':'')},n),h('div',{class:'kpi-l'},l),sub?h('div',{class:'sub kpi-s'},sub):null))}
+function userDetail(d){
+  const root=h('div'),pl=d.play||{games:[],total:0},by=d.buys||{items:[],spent:{}},top=pl.top,real=[d.first,d.last].filter(Boolean).join(' ');
+  root.append(h('button',{class:'btn ghost sm back',type:'button',onclick:closeUser},'‹ Retour aux comptes'));
+  // ---- en-tête : photo + identité + actions
+  root.append(h('div',{class:'card prof'},h('div',{class:'avw'},avEl(d.avatar,d.username,'lg'),isOn(d.seen)?h('i',{class:'dot'}):null),
+    h('div',{class:'grow'},h('div',{class:'nm'},d.username),real?h('div',{class:'sub'},real):null,
+      h('div',{class:'meta'},h('span',null,'Inscrit le '+fmtD(d.created)),h('span',null,'Dernière activité : '+seenTxt(d.seen)),h('span',null,nf(d.friends)+' ami'+(d.friends>1?'s':''))),
+      h('div',{style:'margin-top:10px'},d.banned?h('span',{class:'tag bad'},'Suspendu'):isOn(d.seen)?h('span',{class:'tag ok'},'En ligne'):h('span',{class:'tag'},'Hors ligne'))),
+    h('div',{class:'actions'},
+      h('button',{class:'btn ghost',type:'button',onclick:()=>{setMode('promo');$('to').value=d.username;go('notify');$('title').focus()}},'📣 Envoyer un message'),
+      h('button',{class:'btn '+(d.banned?'ghost':'danger'),type:'button',onclick:()=>{if(!d.banned&&!confirm('Suspendre le compte '+d.username+' ?'))return;
+        api('POST','/v1/admin/ban',{username:d.username,banned:!d.banned}).then(()=>{toast(d.banned?'Compte réactivé ✓':'Compte suspendu',true);reload();openUser(d.username)}).catch(e=>toast(e.message,false))}},d.banned?'Réactiver':'Suspendre'))));
+  // ---- chiffres cles
+  root.append(h('div',{class:'kpis'},
+    kpi('🎮',nf(d.gamesCount),'Jeux possédés',d.unlockedGames?nf(d.unlockedGames)+' débloqué(s) par achat ou offre':''),
+    kpi('⏱️',fmtH(pl.total),'Heures de jeu',pl.sessions?nf(pl.sessions)+' session'+(pl.sessions>1?'s':''):''),
+    kpi('🏆',top?top.game:'—','Jeu le plus joué',top?fmtH(top.ms):'Aucune donnée',true),
+    kpi('🛒',nf(by.accepted||0),'Achats effectués',[by.pending?by.pending+' en attente':'',by.refused?by.refused+' refusé(s)':''].filter(Boolean).join(' · ')),
+    kpi('💰',money(by.spent),'Total dépensé','Achats acceptés',true),
+    kpi('🎨',nf((d.themes||[]).length),'Thèmes débloqués',(d.themes||[]).map(i=>T[i]||('#'+i)).join(', '),false)));
+  // ---- temps de jeu + jeux possedes
+  const g1=h('div',{class:'card'},h('div',{class:'cardh'},h('h3',null,'⏱️ Temps de jeu par jeu'),h('span',{class:'sub'},pl.ts?'Mis à jour '+ago(pl.ts):'')));
+  if(!pl.games.length)g1.append(h('div',{class:'empty'},'Aucune heure de jeu reçue de l’appli pour ce client.'));
+  else{const max=pl.games[0].ms||1,bars=h('div',{class:'bars'});
+    pl.games.slice(0,10).forEach(g=>bars.append(h('div',null,h('div',{class:'bar-h'},h('b',null,g.game),h('span',null,fmtH(g.ms)+(g.sessions?' · '+g.sessions+' session'+(g.sessions>1?'s':''):''))),h('div',{class:'bar'},h('i',{style:'width:'+Math.max(2,Math.round(g.ms/max*100))+'%'})))));
+    g1.append(bars);if(pl.games.length>10)g1.append(h('div',{class:'sub',style:'margin-top:12px'},'+ '+(pl.games.length-10)+' autre(s) jeu(x)'))}
+  const ply={};pl.games.forEach(g=>ply[g.game.toLowerCase()]=g.ms);
+  const g2=h('div',{class:'card'},h('div',{class:'cardh'},h('h3',null,'🎮 Jeux possédés'),h('span',{class:'sub'},nf(d.gamesCount)+' au total')));
+  const chips=h('div',{class:'chips'}),draw=q=>{chips.textContent='';const m=d.games.filter(x=>!q||norm(x).includes(q));
+    if(!m.length)chips.append(h('div',{class:'sub'},d.games.length?'Aucun jeu ne correspond':'Aucun jeu enregistré pour ce client.'));
+    m.forEach(x=>chips.append(h('span',{class:'chip'},x,ply[x.toLowerCase()]?h('small',null,fmtH(ply[x.toLowerCase()])):null)))};
+  if(d.games.length>12)g2.append(h('input',{type:'search',placeholder:'Rechercher dans ses jeux…',style:'margin-bottom:12px',oninput:e=>draw(norm(e.target.value))}));
+  draw('');g2.append(chips);root.append(h('div',{class:'ud-grid'},g1,g2));
+  // ---- achats
+  const g3=h('div',{class:'card',style:'margin-top:14px'},h('div',{class:'cardh'},h('h3',null,'🛒 Historique des achats'),
+    h('div',{class:'sumrow',style:'margin:0'},h('span',{class:'tag ok'},(by.accepted||0)+' accepté(s)'),by.pending?h('span',{class:'tag warn'},by.pending+' en attente'):null,by.refused?h('span',{class:'tag bad'},by.refused+' refusé(s)'):null)));
+  if(!by.items.length)g3.append(h('div',{class:'empty'},'Ce client n’a encore fait aucun achat.'));
+  else{const ST={pending:['warn','En attente'],accepted:['ok','Accepté'],refused:['bad','Refusé']},KD={game:'Jeu',pin:'Code PIN',theme:'Thème'};
+    g3.append(h('div',{class:'tscroll'},h('table',null,h('thead',null,h('tr',null,['Article','Type','Statut','Montant','Date'].map(x=>h('th',null,x)))),
+      h('tbody',null,by.items.map(p=>{const st=ST[p.status]||['',p.status];return h('tr',null,h('td',null,h('b',null,p.item+(p.acc?' — Compte '+p.acc:''))),h('td',null,KD[p.kind]||p.kind),h('td',null,h('span',{class:'tag '+st[0]},st[1])),
+        h('td',null,p.amount?nf(p.amount)+' '+(p.cur||'FCFA'):'—'),h('td',{class:'sub'},fmt(p.ts)))})))))}
+  root.append(g3);
+  // ---- autres infos
+  const kv=(k,v)=>h('div',null,h('div',{class:'k'},k),h('div',{class:'v'},v));
+  root.append(h('div',{class:'card'},h('div',{class:'cardh'},h('h3',null,'ℹ️ Informations du compte')),
+    h('div',{class:'kv'},kv('Prénom / Nom',real||'—'),kv('Inscrit le',fmtD(d.created)),kv('Dernière activité',d.seen?fmt(d.seen)+' ('+ago(d.seen)+')':'Inconnue'),
+      kv('Thèmes débloqués',(d.themes||[]).length?d.themes.map(i=>T[i]||('#'+i)).join(', '):'Aucun'),kv('Comptes Steam liés',String(d.steamAccounts)),
+      kv('Messages dans le chat',nf(d.messages)),kv('Messages privés envoyés',nf(d.dms)),kv('Amis',nf(d.friends)))));
+  return root}
 
 /* ====== assistance G-Ondzet (v5.96) : un fil par client, classé sur son profil ; on répond en tant qu'assistante ====== */
 let SUPU='';
 async function loadSupport(){try{const j=await api('GET','/v1/admin/support'),Z=$('sup');Z.textContent='';
   setBadge('support',j.clients.filter(c=>c.waiting).length);
   if(!j.clients.length){Z.append(h('div',{class:'empty'},'Aucun message pour le moment'));return}
-  j.clients.forEach(c=>Z.append(h('div',{class:'li'},c.avatar?h('img',{class:'av',src:c.avatar,alt:'',style:'object-fit:cover'}):h('div',{class:'av'},(c.username||'?').charAt(0).toUpperCase()),
+  j.clients.forEach(c=>Z.append(h('div',{class:'li'},avEl(c.avatar,c.username),
     h('div',{class:'grow'},h('div',{class:'t'},c.username),h('div',{class:'sub'},'Compte créé le '+fmtD(c.created)+' · '+c.count+' message(s) · '+ago(c.last)),h('div',null,(c.waiting?'Client : ':'Assistante : ')+c.text.slice(0,100))),
     c.waiting?h('span',{class:'tag warn'},'À répondre'):null,c.banned?h('span',{class:'tag bad'},'Suspendu'):null,
     h('button',{class:'btn ghost sm',type:'button',onclick:()=>openThread(c.username)},'Ouvrir'))))}catch(e){}}
