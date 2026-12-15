@@ -459,6 +459,7 @@ const dlPublic = data => Object.assign({}, data, { apps: data.apps.map((a, i) =>
 const dlOut = d => ({ ts: d.ts, src: d.src || '', apps: d.data.apps, counts: dlCounts() });
 const pub = u => ({ username: u.name, avatar: avatarUrl(u) });
 // v5.100 : fiche client pour /admin (photo, jeux possedes, heures de jeu, jeu le plus joue, achats...)
+const isOnline = u => !!u && (!!u.bot || Date.now() - (u.ping || 0) < 100e3);   // v5.101 : en ligne = l'appli (ouverte) a signale sa presence il y a moins de 100 s
 function gamesOf(k) {
   const seen = new Set(), out = [];
   for (const g of [].concat(db.ugames[k] || [], db.gunlocks[k] || [])) {
@@ -714,7 +715,7 @@ const routes = {
   },
   'POST /v1/logout': async (req, res) => {
     const m = /^Bearer ([0-9a-f]{64})$/.exec(req.headers.authorization || '');
-    if (m) { delete db.sessions[sha(m[1])]; save('sessions'); }
+    if (m) { const s0 = db.sessions[sha(m[1])]; if (s0 && db.users[lc(s0.user)]) db.users[lc(s0.user)].ping = 0; delete db.sessions[sha(m[1])]; save('sessions'); }
     send(res, 200, { ok: true });
   },
   'GET /v1/me': async (req, res) => send(res, 200, pub(auth(req))),
@@ -784,7 +785,9 @@ const routes = {
   // ---- v5.23 : amis, messages privés, groupes ----
   'GET /v1/friends': async (req, res) => {
     const u = auth(req), me = fr(u);
-    assist(); send(res, 200, { friends: [dn(ASSIST)].concat(me.f.filter(x => x !== ASSIST).map(dn)), incoming: me.in.map(dn), outgoing: me.out.map(dn) });
+    assist(); const fl = [dn(ASSIST)].concat(me.f.filter(x => x !== ASSIST).map(dn)), online = {};
+    fl.forEach(n => { online[lc(n)] = isOnline(db.users[lc(n)]); });   // v5.101 : point vert / rouge
+    send(res, 200, { friends: fl, online, incoming: me.in.map(dn), outgoing: me.out.map(dn) });
   },
   // v5.78 : boite de reception legere pour les bannieres de l'appli : nouveaux messages prives / de groupe + demandes d'amis recues.
   // dm / gm = dernier id deja vu par l'appli ; absent ou negatif = premiere fois : on ne renvoie que les derniers id (aucun ancien message).
@@ -814,7 +817,7 @@ const routes = {
         if (n && !seen.has(key)) { seen.add(key); games.push(n); }
       }
       games.sort((a, b) => a.localeCompare(b, 'fr', { sensitivity: 'base' }));
-      Object.assign(out, { first: t.first || '', last: t.last || '', friends: frk(k).f.length, games });
+      Object.assign(out, { first: t.first || '', last: t.last || '', friends: frk(k).f.length, games, online: k === mk ? true : isOnline(t) });
     }
     send(res, 200, out);
   },
@@ -1371,6 +1374,8 @@ const routes = {
     const m = { id: ++db.seq.dm, from: ASSIST, to: k, text, image: null, ts: Date.now() };
     db.dms.push(m); save('dms', 'seq'); send(res, 201, { id: m.id, ts: m.ts });
   },
+  // v5.101 : presence : l'appli ouverte envoie un signal toutes les ~45 s ; ses amis la voient « en ligne » (point vert) pendant 100 s
+  'POST /v1/me/ping': async (req, res) => { const u = auth(req); u.ping = Date.now(); send(res, 200, { ok: true }); },
   // v5.100 : l'appli envoie ses heures de jeu (TOTAL cumule par jeu, en ms : renvoyer deux fois la meme valeur ne compte pas deux fois)
   'POST /v1/me/playtime': async (req, res) => {
     const u = auth(req), k = lc(u.name);
@@ -1486,7 +1491,7 @@ const srv = http.createServer(async (req, res) => {
   try {
     const url = new URL(req.url, 'http://x'), p = url.pathname;
     if (req.method === 'OPTIONS' && p.startsWith('/public/')) { res.writeHead(204, { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'GET', 'Access-Control-Max-Age': '86400' }); return res.end(); }
-    if (p === '/healthz') return send(res, 200, { ok: true, ready: isReady });   // v5.45 : pour la « Health Check Path » de Render et pour réveiller le service
+    if (p === '/healthz') return send(res, 200, { ok: true, ready: isReady, v: '5.101' });   // v5.45 : pour la « Health Check Path » de Render et pour réveiller le service
     if (!isReady && !PAGES[p] && p !== '/') {
       // v5.45 : le serveur écoute dès le démarrage ; pendant la restauration (quelques dizaines de secondes sur Render gratuit) les demandes ATTENDENT au lieu de recevoir une erreur 502
       await Promise.race([ready, sleep(50000)]);
