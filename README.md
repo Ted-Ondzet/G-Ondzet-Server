@@ -111,3 +111,12 @@ Chaque demande de `/public/dl` qui redirige vers le fichier compte comme un tele
 - `/public/versions.json` : champ `downloads` (total) sur chaque plateforme de la premiere application.
 - `GET /v1/admin/downloads` : `counts` = `{ plateforme: { total, today, week, last, versions: { "11.2": n } } }`. Affiche dans /admin > Telechargements (carte de chaque plateforme + colonne par version).
 - Donnees : `dlcount.json` (sauvegarde GitHub / Upstash comme le reste). Test : `node test_counts.js`.
+
+## v5.100 : page /admin refaite + fiche client complète
+- **/admin** : palette plus sobre, menu par groupes (Général · Activité · Clients · Outils), tableau de bord avec indicateurs, liste des comptes triable (récents, activité, heures de jeu, achats, nom).
+- **Fiche client** (Comptes › clic sur un client) : photo de profil, prénom / nom, inscription, dernière activité (en ligne < 5 min), jeux possédés (avec recherche), heures de jeu par jeu, **jeu le plus joué**, nombre d'achats effectués / en attente / refusés, total dépensé, thèmes débloqués, comptes Steam liés, messages, amis, historique des achats. Boutons « Envoyer un message » et « Suspendre / Réactiver ».
+- `GET /v1/admin/user?name=` (en-tête `x-admin-key`) : la fiche ci-dessus. `GET /v1/admin/overview` renvoie maintenant, pour chaque compte : `avatar`, `seen`, `games`, `playMs`, `topGame`, `buys`, `pending`.
+- **Heures de jeu** : `POST /v1/me/playtime` (jeton `Bearer`) `{ games: [{ name, ms, sessions? }] }`. `ms` = **total cumulé** du jeu (pas un ajout) : renvoyer deux fois la même valeur ne compte pas deux fois, et une valeur plus faible est ignorée. L'appli doit appeler cette route (ex. à la fermeture d'une partie), sinon la fiche affiche « Aucune heure de jeu reçue ». Données : `plays.json` (sauvegardée comme le reste).
+- **Dernière activité** : enregistrée à chaque appel authentifié de l'appli (1 écriture par minute au plus). Les anciens comptes affichent « Inconnue » jusqu'à leur prochaine utilisation.
+- Correction : un `</div>` en trop dans la section Téléchargements faisait apparaître les cartes de téléchargement en bas de toutes les pages ; la page ne déborde plus en largeur sur téléphone.
+- Test : `PORT=3999 node test_admin_users.js` (lance son propre serveur, 14 contrôles).

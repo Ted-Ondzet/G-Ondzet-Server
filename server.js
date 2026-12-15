@@ -33,6 +33,7 @@ function initDb() {
   purchases: load('purchases.json', []),  // v5.35 : achats (PIN / thème) { id, user, kind, item, theme, tx, status, ts, done } ; status = pending | accepted | refused
   unlocks: load('unlocks.json', {}),      // v5.35 : pseudo en minuscules -> [indices des thèmes débloqués]
   ugames: load('ugames.json', {}),        // v5.79 : pseudo en minuscules -> [noms des jeux que le joueur possede] (envoyes par l'appli ; affiches sur son profil, aux amis)
+  plays: load('plays.json', {}),          // v5.100 : pseudo en minuscules -> { games: { nom: { ms, n, last } }, ts } (heures de jeu envoyees par l'appli)
   gunlocks: load('gunlocks.json', {}),    // v5.36 : pseudo en minuscules -> [noms des jeux débloqués (Compte Jeux)]
   coffre: load('coffre.json', null),      // v5.47 : coffre Steam CHIFFRE (la phrase secrète ne quitte jamais le navigateur de l'administrateur) { vault: {v,s,i,c}, ts, src, prev }
   catalog: load('catalog.json', { games: [], ts: 0 }),
@@ -141,7 +142,7 @@ async function ghFinal() { try { flush(); ghBusy = false; await ghPush(); } catc
 const R_URL = (process.env.UPSTASH_REDIS_REST_URL || '').replace(/\/+$/, ''), R_TOKEN = process.env.UPSTASH_REDIS_REST_TOKEN || '';
 const REMOTE = !GH_ON && /^(https:\/\/|http:\/\/localhost[:/])/.test(R_URL + '/') && !!R_TOKEN;
 const RK = 'gondzet:f:', RCHUNK = 700000, rQueue = new Set();
-const JSON_NAMES = ['users', 'sessions', 'messages', 'notifs', 'friends', 'dms', 'groups', 'gmsgs', 'steam', 'vaults', 'maccounts', 'trials', 'purchases', 'unlocks', 'gunlocks', 'ugames', 'coffre', 'catalog', 'downloads', 'coffrepub', 'seq'];
+const JSON_NAMES = ['users', 'sessions', 'messages', 'notifs', 'friends', 'dms', 'groups', 'gmsgs', 'steam', 'vaults', 'maccounts', 'trials', 'purchases', 'unlocks', 'gunlocks', 'ugames', 'plays', 'coffre', 'catalog', 'downloads', 'coffrepub', 'seq'];
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 async function rcmd(args) {
   const r = await fetch(R_URL, { method: 'POST', headers: { Authorization: 'Bearer ' + R_TOKEN, 'Content-Type': 'application/json' }, body: JSON.stringify(args), signal: AbortSignal.timeout(20000) });
@@ -252,6 +253,7 @@ function auth(req) {
   const u = db.users[s.user.toLowerCase()];
   if (!u) throw new HttpErr(401, 'Connexion requise');
   if (u.banned) throw new HttpErr(403, 'Compte suspendu');
+  const now = Date.now(); if (!u.seen || now - u.seen > 60e3) { u.seen = now; save('users'); }   // v5.100 : derniere activite (affichee dans /admin)
   return u;
 }
 function admin(req) {
@@ -456,6 +458,31 @@ function dlCounts() {
 const dlPublic = data => Object.assign({}, data, { apps: data.apps.map((a, i) => i ? a : Object.assign({}, a, { platforms: Object.fromEntries(Object.entries(a.platforms || {}).map(([k, p]) => [k, Object.assign({}, p, { downloads: ((db.dlcount || {})[k] || {}).total || 0 })])) })) });
 const dlOut = d => ({ ts: d.ts, src: d.src || '', apps: d.data.apps, counts: dlCounts() });
 const pub = u => ({ username: u.name, avatar: avatarUrl(u) });
+// v5.100 : fiche client pour /admin (photo, jeux possedes, heures de jeu, jeu le plus joue, achats...)
+function gamesOf(k) {
+  const seen = new Set(), out = [];
+  for (const g of [].concat(db.ugames[k] || [], db.gunlocks[k] || [])) {
+    const n = String(g || '').replace(/#\d+$/, '').trim(), key = n.toLowerCase();
+    if (n && !seen.has(key)) { seen.add(key); out.push(n); }
+  }
+  return out.sort((a, b) => a.localeCompare(b, 'fr', { sensitivity: 'base' }));
+}
+function playOf(k) {
+  const r = db.plays[k], list = [];
+  if (r && r.games) for (const n of Object.keys(r.games)) { const g = r.games[n]; list.push({ game: n, ms: g.ms || 0, sessions: g.n || 0, last: g.last || 0 }); }
+  list.sort((a, b) => b.ms - a.ms);
+  return { total: list.reduce((t, g) => t + g.ms, 0), sessions: list.reduce((t, g) => t + g.sessions, 0), top: list[0] || null, games: list, ts: (r && r.ts) || 0 };
+}
+function buysOf(k) {
+  const L = db.purchases.filter(p => lc(p.user) === k), c = { total: L.length, pending: 0, accepted: 0, refused: 0, spent: {}, last: 0, items: [] };
+  for (const p of L) {
+    c[p.status] = (c[p.status] || 0) + 1; if (p.ts > c.last) c.last = p.ts;
+    if (p.status === 'accepted' && p.amount) c.spent[p.cur || 'FCFA'] = Math.round(((c.spent[p.cur || 'FCFA'] || 0) + p.amount) * 100) / 100;
+  }
+  c.items = L.slice().sort((a, b) => b.ts - a.ts).slice(0, 30).map(p => ({ id: p.id, kind: p.kind, item: p.item, acc: p.acc || null, status: p.status, amount: p.amount || null, cur: p.cur || '', method: p.method || '', ts: p.ts }));
+  return c;
+}
+
 // v5.23 : amis / groupes
 const dn = k => (db.users[k] ? db.users[k].name : k);                                   // pseudo affiché
 const frk = k => db.friends[k] || (db.friends[k] = { f: [], in: [], out: [] });          // fiche d'amis d'un pseudo (minuscules)
@@ -1344,10 +1371,38 @@ const routes = {
     const m = { id: ++db.seq.dm, from: ASSIST, to: k, text, image: null, ts: Date.now() };
     db.dms.push(m); save('dms', 'seq'); send(res, 201, { id: m.id, ts: m.ts });
   },
+  // v5.100 : l'appli envoie ses heures de jeu (TOTAL cumule par jeu, en ms : renvoyer deux fois la meme valeur ne compte pas deux fois)
+  'POST /v1/me/playtime': async (req, res) => {
+    const u = auth(req), k = lc(u.name);
+    if (limited('pt|' + k, 120, 3600e3)) throw new HttpErr(429, 'Trop de mises a jour, reessaie plus tard');
+    const b = await readJson(req, 60e3);
+    if (!Array.isArray(b.games)) throw new HttpErr(400, 'Liste invalide');
+    const r = db.plays[k] || (db.plays[k] = { games: {}, ts: 0 }), now = Date.now();
+    for (const x of b.games.slice(0, 400)) {
+      const n = String(x && x.name || '').replace(/[\u0000-\u001f<>]/g, '').replace(/#\d+$/, '').trim().slice(0, 80), ms = Math.round(+x.ms);
+      if (!n || !Number.isFinite(ms) || ms < 0 || ms > 1e10) continue;
+      const g = r.games[n] || (r.games[n] = { ms: 0, n: 0, last: 0 }), ses = Math.round(+x.sessions);
+      if (ms > g.ms) { g.ms = ms; g.last = now; }
+      if (Number.isFinite(ses) && ses > g.n && ses < 1e6) g.n = ses;
+    }
+    r.ts = now; save('plays');
+    send(res, 200, { games: Object.keys(r.games).length, total: playOf(k).total });
+  },
+  'GET /v1/admin/user': async (req, res, url) => {
+    admin(req); const k = lc(url.searchParams.get('name')), t = Object.prototype.hasOwnProperty.call(db.users, k) ? db.users[k] : null;
+    if (!t) throw new HttpErr(404, 'Client introuvable');
+    const f = frk(k), games = gamesOf(k), pl = playOf(k), st = db.steam[k];
+    send(res, 200, {
+      username: t.name, avatar: avatarUrl(t), first: t.first || '', last: t.last || '', created: t.created || 0, seen: t.seen || 0, banned: !!t.banned,
+      friends: f.f.filter(x => x !== ASSIST).length, games, gamesCount: games.length, unlockedGames: (db.gunlocks[k] || []).length, themes: db.unlocks[k] || [],
+      steamAccounts: Array.isArray(st) ? st.length : 0, play: pl, buys: buysOf(k),
+      messages: db.messages.filter(m => lc(m.user) === k).length, dms: db.dms.filter(m => !m.del && m.from === k).length
+    });
+  },
   'GET /v1/admin/overview': async (req, res) => {
     admin(req);
     send(res, 200, {
-      users: Object.values(db.users).map(u => ({ username: u.name, created: u.created, banned: !!u.banned })).sort((a, b) => b.created - a.created),
+      users: Object.values(db.users).filter(u => !u.bot).map(u => { const k = lc(u.name), b = buysOf(k), pl = playOf(k); return { username: u.name, created: u.created, banned: !!u.banned, avatar: avatarUrl(u), seen: u.seen || 0, games: gamesOf(k).length, playMs: pl.total, topGame: pl.top ? pl.top.game : '', buys: b.accepted, pending: b.pending }; }).sort((a, b) => b.created - a.created),
       notifications: db.notifs.slice(-100).reverse(), messages: db.messages.slice(-100).reverse(),
       purchases: db.purchases.slice().sort((a, b) => (a.status === 'pending' ? 0 : 1) - (b.status === 'pending' ? 0 : 1) || b.ts - a.ts).slice(0, 100)
     });
