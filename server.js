@@ -253,8 +253,38 @@ function auth(req) {
   const u = db.users[s.user.toLowerCase()];
   if (!u) throw new HttpErr(401, 'Connexion requise');
   if (u.banned) throw new HttpErr(403, 'Compte suspendu');
-  const now = Date.now(); if (!u.seen || now - u.seen > 60e3) { u.seen = now; save('users'); }   // v5.100 : derniere activite (affichee dans /admin)
+  const now = Date.now(), changed = trackDevice(u, req, now); if (changed || !u.seen || now - u.seen > 60e3) { u.seen = now; save('users'); }   // v5.100 : derniere activite (affichee dans /admin)
   return u;
+}
+// v5.101 : plateforme (android / pc) et version de l'appli, par client. L'appli envoie « X-App-Platform » et « X-App-Version ».
+// Sans ces en-tetes, seule la plateforme est deduite d'un User-Agent propre a une appli ; un navigateur (/chat) n'est jamais compte.
+function deviceOf(req) {
+  const ua = String(req.headers['user-agent'] || '');
+  let pf = String(req.headers['x-app-platform'] || '').toLowerCase();
+  if (pf === 'windows') pf = 'pc';
+  if (pf !== 'android' && pf !== 'pc') pf = /^(Dalvik|okhttp)\//i.test(ua) ? 'android' : /\bElectron\//.test(ua) ? 'pc' : '';
+  const v = String(req.headers['x-app-version'] || '').trim();
+  return pf ? { pf, version: /^[0-9A-Za-z._+-]{1,30}$/.test(v) ? v : '' } : null;
+}
+function trackDevice(u, req, now) {
+  const d = deviceOf(req);
+  if (!d) return false;
+  const all = u.devices || (u.devices = {}), old = all[d.pf];
+  if (old && (!d.version || d.version === old.version) && now - old.seen <= 60e3) return false;
+  all[d.pf] = { version: d.version || (old && old.version) || '', seen: now };
+  return true;
+}
+// v5.101 : pour chaque jeu possede, les numeros de compte connus (« Jeu#2 » = Compte 2)
+function gameAccountsOf(k) {
+  const by = new Map();
+  for (const g of [].concat(db.ugames[k] || [], db.gunlocks[k] || [])) {
+    const s = String(g || ''), m = /#(\d+)$/.exec(s), n = s.replace(/#\d+$/, '').trim(), key = n.toLowerCase();
+    if (!n) continue;
+    const e = by.get(key) || by.set(key, { game: n, accounts: new Set() }).get(key);
+    if (m) e.accounts.add(+m[1]);
+  }
+  return [...by.values()].map(e => ({ game: e.game, accounts: [...e.accounts].sort((a, b) => a - b) }))
+    .sort((a, b) => a.game.localeCompare(b.game, 'fr', { sensitivity: 'base' }));
 }
 function admin(req) {
   if (!ADMIN_KEY) throw new HttpErr(503, 'ADMIN_KEY non définie sur le serveur');
@@ -1362,7 +1392,7 @@ const routes = {
     admin(req); const k = lc(url.searchParams.get('user')), r = db.users[k];
     if (!r) throw new HttpErr(404, 'Client introuvable');
     const l = db.dms.filter(m => !m.del && ((m.from === k && m.to === ASSIST) || (m.from === ASSIST && m.to === k))).slice(-200);
-    send(res, 200, { profile: { username: r.name, created: r.created, banned: !!r.banned, avatar: avatarUrl(r) }, messages: l.map(m => ({ id: m.id, from: m.from === ASSIST ? 'assistante' : 'client', text: m.text, image: m.image, audio: m.audio, ts: m.ts })) });
+    send(res, 200, { profile: { username: r.name, created: r.created, banned: !!r.banned, avatar: avatarUrl(r), devices: r.devices || {} }, messages: l.map(m => ({ id: m.id, from: m.from === ASSIST ? 'assistante' : 'client', text: m.text, image: m.image, audio: m.audio, dur: m.dur, ts: m.ts })) });
   },
   'POST /v1/admin/support/reply': async (req, res) => {
     admin(req); assist(); const b = await readJson(req, 16 * 1024), k = lc(b.user), text = typeof b.text === 'string' ? b.text.trim().slice(0, 1000) : '';
@@ -1395,14 +1425,14 @@ const routes = {
     send(res, 200, {
       username: t.name, avatar: avatarUrl(t), first: t.first || '', last: t.last || '', created: t.created || 0, seen: t.seen || 0, banned: !!t.banned,
       friends: f.f.filter(x => x !== ASSIST).length, games, gamesCount: games.length, unlockedGames: (db.gunlocks[k] || []).length, themes: db.unlocks[k] || [],
-      steamAccounts: Array.isArray(st) ? st.length : 0, play: pl, buys: buysOf(k),
+      steamAccounts: Array.isArray(st) ? st.length : 0, devices: t.devices || {}, gameAccounts: gameAccountsOf(k), play: pl, buys: buysOf(k),
       messages: db.messages.filter(m => lc(m.user) === k).length, dms: db.dms.filter(m => !m.del && m.from === k).length
     });
   },
   'GET /v1/admin/overview': async (req, res) => {
     admin(req);
     send(res, 200, {
-      users: Object.values(db.users).filter(u => !u.bot).map(u => { const k = lc(u.name), b = buysOf(k), pl = playOf(k); return { username: u.name, created: u.created, banned: !!u.banned, avatar: avatarUrl(u), seen: u.seen || 0, games: gamesOf(k).length, playMs: pl.total, topGame: pl.top ? pl.top.game : '', buys: b.accepted, pending: b.pending }; }).sort((a, b) => b.created - a.created),
+      users: Object.values(db.users).filter(u => !u.bot).map(u => { const k = lc(u.name), b = buysOf(k), pl = playOf(k); return { username: u.name, created: u.created, banned: !!u.banned, avatar: avatarUrl(u), seen: u.seen || 0, devices: u.devices || {}, games: gamesOf(k).length, playMs: pl.total, topGame: pl.top ? pl.top.game : '', buys: b.accepted, pending: b.pending }; }).sort((a, b) => b.created - a.created),
       notifications: db.notifs.slice(-100).reverse(), messages: db.messages.slice(-100).reverse(),
       purchases: db.purchases.slice().sort((a, b) => (a.status === 'pending' ? 0 : 1) - (b.status === 'pending' ? 0 : 1) || b.ts - a.ts).slice(0, 100)
     });

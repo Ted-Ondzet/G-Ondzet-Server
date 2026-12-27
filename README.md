@@ -120,3 +120,14 @@ Chaque demande de `/public/dl` qui redirige vers le fichier compte comme un tele
 - **Dernière activité** : enregistrée à chaque appel authentifié de l'appli (1 écriture par minute au plus). Les anciens comptes affichent « Inconnue » jusqu'à leur prochaine utilisation.
 - Correction : un `</div>` en trop dans la section Téléchargements faisait apparaître les cartes de téléchargement en bas de toutes les pages ; la page ne déborde plus en largeur sur téléphone.
 - Test : `PORT=3999 node test_admin_users.js` (lance son propre serveur, 14 contrôles).
+
+## v5.101 : plateforme, version, comptes des jeux, vocaux de l'assistance
+- **/admin > Comptes** : filtre Android / PC / les deux / inconnue ; plateforme et version sur chaque client.
+- **Fiche client** : numero(s) de compte de chaque jeu possede.
+- **/admin > Assistance** : lecture des messages vocaux.
+- **Applis** : ajouter a chaque requete les en-tetes `X-App-Platform` (`android` ou `pc`) et `X-App-Version`.
+  Android (`Net.java`, `c` = la connexion, `ctx` = un Context) :
+  `c.setRequestProperty("X-App-Platform", "android");`
+  `c.setRequestProperty("X-App-Version", ctx.getPackageManager().getPackageInfo(ctx.getPackageName(), 0).versionName);`
+  (getPackageInfo doit etre dans un try/catch)
+- Test : `PORT=3999 node test_admin_users.js`

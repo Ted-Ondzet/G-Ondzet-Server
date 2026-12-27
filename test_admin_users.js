@@ -42,6 +42,22 @@ async function j(m, p, b, h) { const r = await fetch(B + p, { method: m, headers
     ok('client inconnu : 404', s === 404, r);
     [s, r] = await j('GET', '/v1/admin/user?name=__proto__', null, AD);
     ok('nom special refuse proprement', s === 404, r);
+    // v5.101 : plateforme, version, comptes des jeux, vocal de l'assistance
+    await j('GET', '/v1/me', null, Object.assign({ 'User-Agent': 'Mozilla/5.0 Chrome/130' }, T));
+    [s, r] = await j('GET', '/v1/admin/user?name=lea', null, AD);
+    ok('un navigateur ne compte pas comme PC', !r.devices.pc, r.devices);
+    await j('GET', '/v1/me', null, Object.assign({ 'X-App-Platform': 'android', 'X-App-Version': '5.100' }, T));
+    await j('GET', '/v1/me', null, Object.assign({ 'X-App-Platform': 'windows', 'X-App-Version': '11.2' }, T));
+    await j('GET', '/v1/me', null, Object.assign({ 'User-Agent': 'Dalvik/2.1.0 (Linux; U; Android 14)' }, T));
+    await j('POST', '/v1/me/games', { games: ['Elden Ring#2', 'Elden Ring#1', 'Hades'] }, T);
+    [s, r] = await j('GET', '/v1/admin/user?name=lea', null, AD);
+    ok('android + pc avec version (conservee)', r.devices.android.version === '5.100' && r.devices.pc.version === '11.2', r.devices);
+    ok('comptes par jeu', JSON.stringify(r.gameAccounts) === JSON.stringify([{ game: 'Elden Ring', accounts: [1, 2] }, { game: 'Hades', accounts: [] }]), r.gameAccounts);
+    [s, r] = await j('POST', '/v1/dm', { to: 'assistante-g-ondzet', audio: 'data:audio/ogg;base64,' + Buffer.from('OggS0000000000').toString('base64'), dur: 3000 }, T);
+    [s, r] = await j('GET', '/v1/admin/support/thread?user=lea', null, AD);
+    const voc = r.messages && r.messages.find(m => m.audio);
+    const f = voc && await fetch(B + '/uploads/' + voc.audio);
+    ok('vocal de l\'assistance lisible', voc && voc.dur === 3000 && f.status === 200, r);
   } finally { srv.kill(); }
   console.log(fails ? fails + ' echec(s)' : 'Tout est OK'); process.exit(fails ? 1 : 0);
 })();
