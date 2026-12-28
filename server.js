@@ -1516,7 +1516,7 @@ const srv = http.createServer(async (req, res) => {
   try {
     const url = new URL(req.url, 'http://x'), p = url.pathname;
     if (req.method === 'OPTIONS' && p.startsWith('/public/')) { res.writeHead(204, { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'GET', 'Access-Control-Max-Age': '86400' }); return res.end(); }
-    if (p === '/healthz') return send(res, 200, { ok: true, ready: isReady });   // v5.45 : pour la « Health Check Path » de Render et pour réveiller le service
+    if (p === '/healthz') return send(res, 200, { ok: true, ready: isReady, version: '5.101' });   // v5.45 : pour la « Health Check Path » de Render et pour réveiller le service
     if (!isReady && !PAGES[p] && p !== '/') {
       // v5.45 : le serveur écoute dès le démarrage ; pendant la restauration (quelques dizaines de secondes sur Render gratuit) les demandes ATTENDENT au lieu de recevoir une erreur 502
       await Promise.race([ready, sleep(50000)]);
