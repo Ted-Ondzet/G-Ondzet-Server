@@ -237,6 +237,7 @@ table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;p
     <div id="u-list">
      <h2 class="ptitle">Comptes clients</h2><p class="psub" id="usub"></p>
      <div class="toolbar"><input id="uq" type="search" placeholder="Rechercher un pseudo…">
+      <select id="upf" class="selsm" aria-label="Plateforme"><option value="">Toutes les plateformes</option><option value="android">Android</option><option value="pc">PC</option><option value="both">Android + PC</option><option value="none">Plateforme inconnue</option></select>
       <select id="usort" class="selsm" aria-label="Trier"><option value="new">Plus récents</option><option value="active">Dernière activité</option><option value="hours">Plus d’heures de jeu</option><option value="buys">Plus d’achats</option><option value="name">Nom (A–Z)</option></select></div>
      <div class="card tcard" id="users"></div>
     </div>
@@ -357,6 +358,9 @@ const nf=n=>new Intl.NumberFormat('fr-FR').format(n||0);
 const money=o=>{const k=Object.keys(o||{});return k.length?k.map(c=>nf(o[c])+' '+c).join(' · '):'—'};
 const isOn=ts=>!!ts&&Date.now()-ts<5*60e3;
 const seenTxt=ts=>ts?(isOn(ts)?'En ligne':ago(ts)):'Inconnue';
+const PFN={android:'🤖 Android',pc:'🖥️ PC'};
+const pfTxt=d=>Object.keys(PFN).filter(k=>d&&d[k]).map(k=>PFN[k]+(d[k].version?' v'+d[k].version:' (version inconnue)')).join(' · ')||'Plateforme inconnue';
+const pfMatch=(d,f)=>{const a=!!(d&&d.android),p=!!(d&&d.pc);return !f||(f==='android'?a:f==='pc'?p:f==='both'?a&&p:!a&&!p)};
 
 
 /* ====== navigation ====== */
@@ -494,10 +498,11 @@ $('send').onclick=async()=>{
 
 /* ====== comptes (liste + fiche client) ====== */
 function renderUsers(){
-  const B=$('users'),L=S.ov.users||[],q=norm($('uq').value),so=$('usort').value;B.textContent='';
+  const B=$('users'),L=S.ov.users||[],q=norm($('uq').value),so=$('usort').value,pf=$('upf').value;B.textContent='';
   $('usub').textContent=L.length+' compte'+(L.length>1?'s':'')+' · '+L.filter(u=>u.banned).length+' suspendu(s) · '+L.filter(u=>isOn(u.seen)).length+' en ligne';
   const by={new:(a,b)=>b.created-a.created,active:(a,b)=>(b.seen||0)-(a.seen||0),hours:(a,b)=>(b.playMs||0)-(a.playMs||0),buys:(a,b)=>b.buys-a.buys||b.games-a.games,name:(a,b)=>a.username.localeCompare(b.username,'fr',{sensitivity:'base'})};
-  const m=L.filter(u=>!q||norm(u.username).includes(q)).sort(by[so]||by.new);
+  const m=L.filter(u=>(!q||norm(u.username).includes(q))&&pfMatch(u.devices,pf)).sort(by[so]||by.new);
+  if(pf)$('usub').textContent+=' · '+m.length+' affiché(s) avec ce filtre';
   if(!m.length){B.append(h('div',{class:'empty'},L.length?'Aucun compte ne correspond':'Aucun compte'));return}
   B.append(h('div',{class:'urow hd'},h('div',null,'Client'),h('div',null,'Jeux'),h('div',null,'Heures'),h('div',null,'Achats'),h('div',null,'Activité'),h('div')));
   m.slice(0,U.limit).forEach(u=>{
@@ -505,13 +510,14 @@ function renderUsers(){
       h('div',{class:'uwho'},h('div',{class:'avw'},avEl(u.avatar,u.username,'md'),isOn(u.seen)?h('i',{class:'dot'}):null),
         h('div',{class:'grow'},h('div',{class:'t'},u.username,u.banned?h('span',{class:'tag bad',style:'margin-left:8px'},'Suspendu'):null),
           h('div',{class:'sub'},'Inscrit le '+new Date(u.created).toLocaleDateString('fr-FR')),
+          h('div',{class:'sub'},pfTxt(u.devices)),
           h('div',{class:'sub msum'},u.games+' jeu(x) · '+fmtH(u.playMs)+' · '+u.buys+' achat(s)'+(u.pending?' · '+u.pending+' en attente':'')))),
       h('div',{class:'c-hide'},String(u.games)),h('div',{class:'c-hide'},fmtH(u.playMs)),
       h('div',{class:'c-hide'},String(u.buys),u.pending?h('span',{class:'tag warn',style:'margin-left:6px'},u.pending+' en attente'):null),
       h('div',{class:'c-hide sub'},seenTxt(u.seen)),h('div',{class:'chev'},'›'));
     B.append(row)});
   if(m.length>U.limit)B.append(h('div',{style:'text-align:center;padding:14px'},h('button',{class:'btn ghost',type:'button',onclick:()=>{U.limit+=60;renderUsers()}},'Afficher plus ('+(m.length-U.limit)+')')))}
-$('uq').oninput=()=>{U.limit=60;S.ov&&renderUsers()};$('usort').onchange=()=>{U.limit=60;S.ov&&renderUsers()};
+$('uq').oninput=()=>{U.limit=60;S.ov&&renderUsers()};$('usort').onchange=$('upf').onchange=()=>{U.limit=60;S.ov&&renderUsers()};
 
 async function openUser(name){
   try{const d=await api('GET','/v1/admin/user?name='+encodeURIComponent(name));U.open=d.username;U.d=d;
@@ -525,7 +531,7 @@ function userDetail(d){
   // ---- en-tête : photo + identité + actions
   root.append(h('div',{class:'card prof'},h('div',{class:'avw'},avEl(d.avatar,d.username,'lg'),isOn(d.seen)?h('i',{class:'dot'}):null),
     h('div',{class:'grow'},h('div',{class:'nm'},d.username),real?h('div',{class:'sub'},real):null,
-      h('div',{class:'meta'},h('span',null,'Inscrit le '+fmtD(d.created)),h('span',null,'Dernière activité : '+seenTxt(d.seen)),h('span',null,nf(d.friends)+' ami'+(d.friends>1?'s':''))),
+      h('div',{class:'meta'},h('span',null,'Inscrit le '+fmtD(d.created)),h('span',null,'Dernière activité : '+seenTxt(d.seen)),h('span',null,nf(d.friends)+' ami'+(d.friends>1?'s':'')),h('span',null,pfTxt(d.devices))),
       h('div',{style:'margin-top:10px'},d.banned?h('span',{class:'tag bad'},'Suspendu'):isOn(d.seen)?h('span',{class:'tag ok'},'En ligne'):h('span',{class:'tag'},'Hors ligne'))),
     h('div',{class:'actions'},
       h('button',{class:'btn ghost',type:'button',onclick:()=>{setMode('promo');$('to').value=d.username;go('notify');$('title').focus()}},'📣 Envoyer un message'),
@@ -547,9 +553,10 @@ function userDetail(d){
     g1.append(bars);if(pl.games.length>10)g1.append(h('div',{class:'sub',style:'margin-top:12px'},'+ '+(pl.games.length-10)+' autre(s) jeu(x)'))}
   const ply={};pl.games.forEach(g=>ply[g.game.toLowerCase()]=g.ms);
   const g2=h('div',{class:'card'},h('div',{class:'cardh'},h('h3',null,'🎮 Jeux possédés'),h('span',{class:'sub'},nf(d.gamesCount)+' au total')));
+  const accs={};(d.gameAccounts||[]).forEach(g=>accs[g.game.toLowerCase()]=g.accounts.length?'Compte '+g.accounts.join(', '):'compte non précisé');
   const chips=h('div',{class:'chips'}),draw=q=>{chips.textContent='';const m=d.games.filter(x=>!q||norm(x).includes(q));
     if(!m.length)chips.append(h('div',{class:'sub'},d.games.length?'Aucun jeu ne correspond':'Aucun jeu enregistré pour ce client.'));
-    m.forEach(x=>chips.append(h('span',{class:'chip'},x,ply[x.toLowerCase()]?h('small',null,fmtH(ply[x.toLowerCase()])):null)))};
+    m.forEach(x=>chips.append(h('span',{class:'chip'},x,h('small',null,accs[x.toLowerCase()]||''),ply[x.toLowerCase()]?h('small',null,fmtH(ply[x.toLowerCase()])):null)))};
   if(d.games.length>12)g2.append(h('input',{type:'search',placeholder:'Rechercher dans ses jeux…',style:'margin-bottom:12px',oninput:e=>draw(norm(e.target.value))}));
   draw('');g2.append(chips);root.append(h('div',{class:'ud-grid'},g1,g2));
   // ---- achats
@@ -565,7 +572,7 @@ function userDetail(d){
   const kv=(k,v)=>h('div',null,h('div',{class:'k'},k),h('div',{class:'v'},v));
   root.append(h('div',{class:'card'},h('div',{class:'cardh'},h('h3',null,'ℹ️ Informations du compte')),
     h('div',{class:'kv'},kv('Prénom / Nom',real||'—'),kv('Inscrit le',fmtD(d.created)),kv('Dernière activité',d.seen?fmt(d.seen)+' ('+ago(d.seen)+')':'Inconnue'),
-      kv('Thèmes débloqués',(d.themes||[]).length?d.themes.map(i=>T[i]||('#'+i)).join(', '):'Aucun'),kv('Comptes Steam liés',String(d.steamAccounts)),
+      kv('Thèmes débloqués',(d.themes||[]).length?d.themes.map(i=>T[i]||('#'+i)).join(', '):'Aucun'),kv('Comptes Steam liés',String(d.steamAccounts)),...Object.keys(PFN).map(k=>{const x=(d.devices||{})[k];return kv(PFN[k],x?(x.version?'Version '+x.version:'Version inconnue')+' · '+ago(x.seen):'Jamais vu')}),
       kv('Messages dans le chat',nf(d.messages)),kv('Messages privés envoyés',nf(d.dms)),kv('Amis',nf(d.friends)))));
   return root}
 
@@ -579,9 +586,10 @@ async function loadSupport(){try{const j=await api('GET','/v1/admin/support'),Z=
     c.waiting?h('span',{class:'tag warn'},'À répondre'):null,c.banned?h('span',{class:'tag bad'},'Suspendu'):null,
     h('button',{class:'btn ghost sm',type:'button',onclick:()=>openThread(c.username)},'Ouvrir'))))}catch(e){}}
 async function openThread(u){try{SUPU=u;const j=await api('GET','/v1/admin/support/thread?user='+encodeURIComponent(u)),T=$('supt'),p=j.profile;T.hidden=false;T.textContent='';
-  T.append(h('div',{class:'t'},'Profil client : '+p.username+(p.banned?' (suspendu)':'')),h('div',{class:'sub'},'Compte créé le '+fmtD(p.created)));
+  T.append(h('div',{class:'t'},'Profil client : '+p.username+(p.banned?' (suspendu)':'')),h('div',{class:'sub'},'Compte créé le '+fmtD(p.created)+' · '+pfTxt(p.devices)));
   j.messages.forEach(m=>T.append(h('div',{style:'margin:8px 0;padding:8px 10px;border-radius:10px;background:rgba(127,127,127,.12)'+(m.from==='assistante'?';border-left:3px solid #76b900':'')},
-    h('div',null,(m.from==='client'?p.username:'Assistante')+' : '+(m.text||(m.image?'(image)':m.audio?'(vocal)':''))),h('div',{class:'sub'},fmt(m.ts)))));
+    h('div',null,(m.from==='client'?p.username:'Assistante')+' : '+(m.text||(m.image?'(image)':m.audio?'🎤 Message vocal'+(m.dur?' ('+Math.round(m.dur/1000)+' s)':''):''))),
+    m.audio?h('audio',{controls:true,preload:'none',src:'/uploads/'+m.audio,style:'width:100%;margin-top:6px'}):null,h('div',{class:'sub'},fmt(m.ts)))));
   const t=h('input',{type:'text',placeholder:'Réponse de l’assistante…',style:'width:100%;margin-top:8px'}),send=()=>api('POST','/v1/admin/support/reply',{user:u,text:t.value}).then(()=>{openThread(u);loadSupport()}).catch(e=>toast(e.message,false));
   t.onkeydown=e=>{if(e.key==='Enter')send()};T.append(t,h('button',{class:'btn sm',type:'button',style:'margin-top:8px',onclick:send},'Envoyer'));T.scrollIntoView({behavior:'smooth'})}catch(e){toast(e.message,false)}}
 
@@ -756,4 +764,5 @@ $('vimport').onclick=async()=>{let v;try{v=JSON.parse($('vpaste').value)}catch(e
 /* ====== demarrage ====== */
 setInterval(()=>{if(key&&!$('app').hidden&&!document.hidden&&!document.activeElement.matches('input,textarea,select'))load(true)},8000);
 if(key)load();
-</script></body></html>
+</script><div style="position:fixed;right:8px;bottom:calc(8px + env(safe-area-inset-bottom,0px));z-index:99;padding:4px 10px;border-radius:99px;background:#76b900;color:#000;font:700 12px sans-serif;pointer-events:none">Version 5.101</div>
+</body></html>
