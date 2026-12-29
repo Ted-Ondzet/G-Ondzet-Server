@@ -258,6 +258,8 @@ function auth(req) {
 }
 // v5.101 : plateforme (android / pc) et version de l'appli, par client. L'appli envoie « X-App-Platform » et « X-App-Version ».
 // Sans ces en-tetes, seule la plateforme est deduite d'un User-Agent propre a une appli ; un navigateur (/chat) n'est jamais compte.
+// en ligne = une demande de l'appli depuis moins de 2 min 30 (signal toutes les 45 s, note au plus une fois par minute)
+const isOnline = name => { const u = db.users[String(name).toLowerCase()]; return !!(u && u.seen && Date.now() - u.seen < 150e3); };
 function deviceOf(req) {
   const ua = String(req.headers['user-agent'] || '');
   let pf = String(req.headers['x-app-platform'] || '').toLowerCase();
@@ -748,6 +750,7 @@ const routes = {
     send(res, 200, { ok: true });
   },
   'GET /v1/me': async (req, res) => send(res, 200, pub(auth(req))),
+  'POST /v1/me/ping': async (req, res) => { auth(req); send(res, 200, { ok: true }); },   // presence : auth() note la derniere activite
   // v5.44 : changer / retirer la photo de profil (image = data URL JPEG/PNG réduit ; image absente ou vide = retirer)
   'POST /v1/me/avatar': async (req, res) => {
     const u = auth(req);
@@ -814,7 +817,9 @@ const routes = {
   // ---- v5.23 : amis, messages privés, groupes ----
   'GET /v1/friends': async (req, res) => {
     const u = auth(req), me = fr(u);
-    assist(); send(res, 200, { friends: [dn(ASSIST)].concat(me.f.filter(x => x !== ASSIST).map(dn)), incoming: me.in.map(dn), outgoing: me.out.map(dn) });
+    assist();
+    const online = {}; for (const x of me.f) if (x !== ASSIST) online[lc(x)] = isOnline(x);
+    send(res, 200, { online, friends: [dn(ASSIST)].concat(me.f.filter(x => x !== ASSIST).map(dn)), incoming: me.in.map(dn), outgoing: me.out.map(dn) });
   },
   // v5.78 : boite de reception legere pour les bannieres de l'appli : nouveaux messages prives / de groupe + demandes d'amis recues.
   // dm / gm = dernier id deja vu par l'appli ; absent ou negatif = premiere fois : on ne renvoie que les derniers id (aucun ancien message).
@@ -844,7 +849,7 @@ const routes = {
         if (n && !seen.has(key)) { seen.add(key); games.push(n); }
       }
       games.sort((a, b) => a.localeCompare(b, 'fr', { sensitivity: 'base' }));
-      Object.assign(out, { first: t.first || '', last: t.last || '', friends: frk(k).f.length, games });
+      Object.assign(out, { first: t.first || '', last: t.last || '', friends: frk(k).f.length, games, online: k === mk || isOnline(k) });
     }
     send(res, 200, out);
   },
